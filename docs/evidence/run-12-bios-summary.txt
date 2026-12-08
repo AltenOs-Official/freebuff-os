@@ -3,7 +3,7 @@ Freebuff OS - QEMU boot test
 - firmware: bios
 - iso: freebuff-os-v0.1-amd64.hybrid.iso
 - iso sha256: e3c9266ef5a52887fa13b3e0779e0201fc69e971df5cb036d1482a31233665fa
-- started: 2026-12-08T21:06:35Z
+- started: 2026-12-08T21:06:57Z
 
 ### Checks
 

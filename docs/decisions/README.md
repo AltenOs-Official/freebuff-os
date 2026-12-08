@@ -58,7 +58,7 @@ A decision marked *conditional* is confirmed, with a stated dependency.
 | 49 | GRUB font in the image | **Confirmed — stage `unicode.pf2` at `/boot/grub/fonts/`** with `binary_includes`. The theme otherwise logs a missing-font error and the menu falls back to unthemed text |
 | 50 | Boot splash | **Confirmed — Plymouth `spinfinity`**, selected by a chroot hook that also rebuilds the initramfs, plus `plymouth.ignore-serial-consoles`. Plymouth ships no selection and paints nothing without one, and it deliberately hides the splash when a serial console exists |
 | 51 | Serial console | **Confirmed — `console=ttyS0,115200 console=tty0`**, diagnostic only, `tty0` last so `/dev/console` stays on the screen. Quiet once the splash runs, because the screen belongs to Plymouth |
-| 52 | Boot verification | **Confirmed — every build boots the ISO under BIOS and UEFI** with `scripts/qemu-boot-test.sh` (TCG, since hosted runners have no `/dev/kvm`). It gates on greeter, painted splash, login, a typed command and an unforced GRUB boot, and uploads screenshots, OCR log and summary |
+| 52 | Boot verification | **Confirmed — every build boots the ISO under BIOS and UEFI** with `scripts/qemu-boot-test.sh` (TCG, since hosted runners have no `/dev/kvm`). It gates on greeter, painted splash, login, a typed command, an unforced GRUB boot and zero FAIL lines, and uploads screenshots, OCR log and summary |
 
 ## Conditions attached to confirmed decisions
 
@@ -93,6 +93,8 @@ do not change any decision.
   keypress (5 s timeout), and the serial console makes a failed boot diagnosable
   without a screen.
 - **Decision 52:** the boot test's PASS criteria are deliberately stricter than "it
-  started": the login is credited only when a typed command prints output, and the
-  splash only when a text-free frame is brighter than black. Both rules were added
-  after earlier runs passed or failed for the wrong reason.
+  started": the login is credited only when `uname -r` prints a version (the echoed
+  command line cannot satisfy it), the splash only when a text-free frame is brighter
+  than 0.02, and PASS requires zero FAIL lines - an earlier version derived the
+  result from five flags and could report PASS while other checks failed. Each rule
+  was added after a run passed or failed for the wrong reason.

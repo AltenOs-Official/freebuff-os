@@ -8,7 +8,7 @@ assumption - **can a Freebuff OS image be produced at $0 from a browser-only set
 Yes. A public GitHub repository with a standard `ubuntu-24.04` runner builds the
 Debian 13 live image in about seven and a half minutes, free of charge, and the
 resulting ISO boots to a Wayland desktop session under both BIOS and UEFI in QEMU
-(run #11, below). Nothing in the path costs money. What has **not** happened is a
+(run #12, below). Nothing in the path costs money. What has **not** happened is a
 boot on real hardware, and the QEMU runs use TCG because hosted runners have no
 `/dev/kvm`.
 
@@ -37,15 +37,15 @@ The planning workspace (this cloud sandbox) was measured directly:
 
 ## Current build
 
-Run [#11](https://github.com/AltenOs-Official/freebuff-os/actions/runs/48152418868)
-of the public repository's `build-iso` workflow, commit `ab25f9a`:
+Run [#12](https://github.com/AltenOs-Official/freebuff-os/actions/runs/48159800264)
+of the public repository's `build-iso` workflow, commit `8f0269d`:
 
 | Measurement | Value |
 |---|---|
 | ISO | `freebuff-os-v0.1-amd64.hybrid.iso` |
 | Size | **496,089,540 bytes** (473.1 MiB) |
-| SHA-256 | `158a9f5000edf8a032aee0c7f874dd260adcdd95841fbb9adf87a20a3dfbf2f3` |
-| Build job | **7 min 25 s** (20:19:32 to 20:26:57 UTC) |
+| SHA-256 | `e3c9266ef5a52887fa13b3e0779e0201fc69e971df5cb036d1482a31233665fa` |
+| Build job | **8 min 16 s** (20:58:16 to 21:06:32 UTC) |
 | Kernel | `6.12.121+deb13-amd64` |
 | Packages in the image | **549**, from live-build's `live-image-amd64.packages` (tab-separated name and version) |
 | Warnings | one benign: `Skipping removal of chroot_debianchroot, it is not applied` |
@@ -91,6 +91,7 @@ the boot test below does.
 | #9 | green | The GRUB font is staged as a binary include, typed keys use real shift codes, and the patterns tolerate OCR: 7/7 BIOS, 6 PASS + 1 INFO UEFI, `XDG_SESSION_TYPE` = wayland. Frames showed the screen black from kernel to greeter. |
 | #10 | red | A Plymouth theme was selected and a serial console added: the serial console made Plymouth skip the splash, and the test's GRUB pattern matched systemd's own "configure a live system" text, pressed Enter at 38 s and reported a timeout that never happened. |
 | #11 | green | `plymouth.ignore-serial-consoles` and GRUB patterns that match GRUB's menu lines: both firmwares PASS with a painted splash (mean brightness 0.303) and an unforced GRUB boot. |
+| #12 | green | An audit showed the test could still report PASS with FAIL lines. `fail()` now counts failures and PASS requires zero of them; the login is proved by `uname -r` output rather than the echoed command line, os-release needs `PRETTY_NAME`/`VERSION_ID`, the splash needs a frame brighter than 0.02, and the menu is sampled every 3 s for the first minute, so UEFI's GRUB menu is now captured and passes. |
 
 Problems found by inspecting the configuration before any run:
 
@@ -128,7 +129,7 @@ Problems found by inspecting the configuration before any run:
 - Firmware is disabled for this proof build (`--firmware-chroot false`): QEMU needs
   none, and `firmware-linux` pulls every vendor blob, which would dominate the image.
 
-## Boot verification (run #11)
+## Boot verification (run #12)
 
 [`scripts/qemu-boot-test.sh`](../scripts/qemu-boot-test.sh) boots an ISO and records
 what actually appears on screen. CI runs it twice per build, once per firmware, in a
@@ -142,21 +143,24 @@ matrix job that depends on the build job.
 | Reading the screen | `tesseract` OCR of each frame, lowercased and whitespace-collapsed |
 | Firmware | SeaBIOS for BIOS; a copy of the OVMF variables file plus `OVMF_CODE_4M.fd` for UEFI |
 | Serial | `-serial file:serial.log`, with `console=ttyS0,115200` on the kernel command line |
+| Sampling | every 3 s until the greeter is found, then every 10 s |
 | Budget | 780 s total per run: boot to the greeter, then login and four commands |
 
 Each run PASSes only if all of these hold: the SDDM greeter was recognised; a text-free
-frame before the greeter was brighter than black (the splash); the login form
-disappeared **and** a typed `echo freebuff_boot_ok` printed its argument inside the
-session; and GRUB did not need a keypress. Failure lines carry the observed OCR text
-in `frames.log`, and the run exits non-zero if any check failed.
+frame before the greeter was brighter than 0.02 (the splash); the login form
+disappeared **and** `uname -r` printed a kernel version inside the session; and GRUB
+did not need a keypress. The result also requires zero FAIL lines, so a failed
+os-release or Wayland check cannot end in PASS. Failure lines carry the observed OCR
+text in `frames.log`, and the run exits non-zero if any check failed.
 
-| Run #11 | BIOS | UEFI |
+| Run #12 | BIOS | UEFI |
 |---|---|---|
-| Result | **PASS** | **PASS** |
-| Job duration | 217 s | 257 s |
-| Greeter recognised | 99 s | 98 s |
-| Splash frame brightness | 0.303 | 0.303 |
-| GRUB | menu seen, booted without a keypress | not captured (firmware boots the ISO straight into GRUB): recorded as INFO |
+| Result | **PASS**, 0 failures | **PASS**, 0 failures |
+| Job duration | 220 s | 219 s |
+| Harness duration | 195 s | 162 s |
+| Greeter recognised | 124 s | 93 s |
+| Splash frame | `frame-016`, brightness 0.303 | `frame-014`, brightness 0.303 |
+| GRUB | menu seen, booted without a keypress | menu seen, booted without a keypress |
 | Session | `freebuff_boot_ok`, `6.12.121+deb13-amd64`, Debian 13 trixie, `wayland` | same |
 
 The PASS/FAIL summaries are committed in [`docs/evidence/`](evidence/); the
@@ -168,21 +172,21 @@ infinite GRUB timeout, a GRUB theme loading without its font, a Plymouth splash 
 was never painted, and a second Plymouth regression caused by the serial console
 added to diagnose the first. Its own false positives mattered too: a loose GRUB
 pattern matched systemd's boot text, and the original login check credited a login
-when the greeter merely redrew.
+when the greeter merely redrew. A fifth sat in its own bookkeeping: the result was
+derived from five flags, so a failed kernel, os-release or Wayland check could still
+end in PASS. The run now counts failures and requires zero of them.
 
 ## What remains unverified
 
 1. **No hardware boot.** Every result is QEMU TCG; boot times are emulation times and
    no firmware, GPU, Wi-Fi, Bluetooth or audio path has run on a real machine.
 2. No KVM run, so there is no measurement of realistic boot time.
-3. The UEFI GRUB menu itself was not captured; UEFI is proven by the greeter and the
-   session, not by the menu.
-4. The splash (`spinfinity`) and the greeter (`maui`) are stock themes, not Freebuff
+3. The splash (`spinfinity`) and the greeter (`maui`) are stock themes, not Freebuff
    designs; the branding work of Decisions 3, 9 and 17 is not tested.
-5. Secure Boot is off in QEMU and the image is unsigned.
-6. Calamares, the btrfs/snapper layout, persistence and the Flatpak store are not in
+4. Secure Boot is off in QEMU and the image is unsigned.
+5. Calamares, the btrfs/snapper layout, persistence and the Flatpak store are not in
    this image.
-7. The live user has passwordless sudo - expected for live media, not acceptable for
+6. The live user has passwordless sudo - expected for live media, not acceptable for
    an installed system.
 
 ## Next verification, in order
@@ -191,8 +195,7 @@ when the greeter merely redrew.
    machine with Secure Boot off.
 2. Replace the stock splash and greeter with Freebuff identity, and re-run the same
    boot test (it checks pixels and text, not the artwork).
-3. Capture the UEFI GRUB menu, or record that the firmware skips it.
-4. Calamares completes an install into a virtual disk, and the installed system boots
+3. Calamares completes an install into a virtual disk, and the installed system boots
    and rolls back to a pre-update snapshot.
 
 ## Cost
