@@ -11,21 +11,23 @@ placeholder that starts KWin and one terminal.
 
 ## First build
 
-Run [#3](https://github.com/AltenOs-Official/freebuff-os/actions/runs/48080528026)
-of the `build-iso` workflow, from commit `e9c8c33`:
+Run [#4](https://github.com/AltenOs-Official/freebuff-os/actions/runs/48085038695)
+of the `build-iso` workflow, from commit `2865dea`:
 
 | Field | Value |
 |---|---|
 | ISO | `freebuff-os-v0.1-amd64.hybrid.iso` |
 | Size | 482,514,944 bytes (460.1 MiB) |
-| SHA-256 | `0f744de4f8b535af33db62122a5b18c798156dfb6eaf320f3c16f4689edb44a0` |
-| Build step | 5 min 34 s on a standard 4-vCPU runner |
+| SHA-256 | `12dec261d04ebd1ea24386484fb4764eb3d64c84a3eb2f2412dafb745ac38f88` |
+| Build step | 5 min 12 s on a standard 4-vCPU runner |
 | Kernel | `6.12.121+deb13-amd64` |
+| Packages in the image | 549, from live-build's own `live-image-amd64.packages` manifest |
 
 Read back from the ISO: `/live/vmlinuz`, `/live/initrd.img` and
 `/live/filesystem.squashfs` (386 MiB, xz); GRUB El Torito for BIOS
 (`/boot/grub/grub_eltorito`) and a GRUB EFI image (`/boot/grub/efi.img`,
-`/EFI/BOOT`). The checksum was verified with `sha256sum -c`.
+`/EFI/BOOT`). Its GRUB menu offers a normal live entry and a "Verify integrity of
+the boot medium" entry. The checksum was verified with `sha256sum -c`.
 
 **It has not been booted in QEMU or on hardware, so no claim is made that it
 reaches a desktop.** The exact package set, warnings and open checks are in
@@ -62,16 +64,21 @@ docker run --privileged --rm -v "$PWD:/build" -w /build/build/live debian:trixie
     && ./auto/config && ./auto/build'
 ```
 
-The ISO is written to `build/live/freebuff-os-v0.1-amd64.hybrid.iso`. Files
+The ISO is written to `build/live/freebuff-os-v0.1-amd64.hybrid.iso`, and
+live-build's package manifest to `build/live/live-image-amd64.packages`. Files
 committed through the GitHub API lose the executable bit, so `chmod +x` is
-needed after a fresh checkout.
+needed after a fresh checkout. CI artifacts are deliberately short-lived
+(3 days for the ISO, 7 days for the log); they are not an archive.
 
 ## Using the live image
 
-The live user is `user` and its password is `live`, the live-config default. The
-image is configured to log that user straight into the placeholder session
-(`Session=freebuff.desktop` in `/etc/sddm.conf.d/10-freebuff.conf`). SDDM's
-`maui` theme stands in for the Freebuff greeter, which is not built yet.
+The image starts at the **SDDM greeter**, which stands in for the Freebuff login
+screen (Decision 16) until that screen exists. Log in as `user` with password
+`live` (the live-config default) and choose the **Freebuff Desktop** session,
+which is the placeholder that starts KWin and one terminal. Autologin is
+disabled on the kernel command line with `live-config.noautologin`: live-config's
+SDDM hook writes `/etc/sddm.conf`, which outranks the `sddm.conf.d` fragment, so
+leaving it on would silently override the greeter configuration.
 
 The live user has passwordless sudo, as live images normally do. Do not treat this
 image as a secure installed system.

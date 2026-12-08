@@ -35,38 +35,42 @@ The planning workspace (this cloud sandbox) was measured directly:
 
 ## First successful build
 
-Run [#3](https://github.com/AltenOs-Official/freebuff-os/actions/runs/48080528026)
-of the public repository's `build-iso` workflow, commit `e9c8c33`:
+Run [#4](https://github.com/AltenOs-Official/freebuff-os/actions/runs/48085038695)
+of the public repository's `build-iso` workflow, commit `2865dea`:
 
 | Measurement | Value |
 |---|---|
 | ISO | `freebuff-os-v0.1-amd64.hybrid.iso` |
 | Size | **482,514,944 bytes** (460.1 MiB) |
-| SHA-256 | `0f744de4f8b535af33db62122a5b18c798156dfb6eaf320f3c16f4689edb44a0` |
-| Build step | **5 min 34 s** (14:22:56 to 14:28:30 UTC) |
-| Whole job | 6 min 45 s |
+| SHA-256 | `12dec261d04ebd1ea24386484fb4764eb3d64c84a3eb2f2412dafb745ac38f88` |
+| Build step | **5 min 12 s** (14:46:39 to 14:51:51 UTC) |
+| Whole job | 7 min 18 s |
 | Kernel | `6.12.121+deb13-amd64`, 12,195,776-byte `vmlinuz` |
-| Initramfs | 47,839,948 bytes, zstd-compressed |
+| Initramfs | 47,839,939 bytes, zstd-compressed |
 | Root filesystem | `filesystem.squashfs`, 404,398,080 bytes (385.7 MiB), xz, 40.7 % of 971 MB uncompressed |
-| Packages configured during the build | 469 (`installed-packages.txt`; includes build-only helpers that live-build removes again, so it overcounts the final image) |
+| Packages in the image | **549**, from live-build's `live-image-amd64.packages` (tab-separated name and version) |
 | Warnings | one benign: `Skipping removal of chroot_debianchroot, it is not applied` |
 
+Runs #2 and #3 produced images of the same size with the same package set but a
+different hash: run #4 adds `live-config.noautologin` to the kernel command line.
 The checksum was verified locally with `sha256sum -c` against the file produced in
 CI. The ISO was then read back with `pycdlib`:
 
 | ISO path | Contents |
 |---|---|
 | `/live/vmlinuz-6.12.121+deb13-amd64` | 12,195,776 bytes |
-| `/live/initrd.img-6.12.121+deb13-amd64` | 47,839,948 bytes |
+| `/live/initrd.img-6.12.121+deb13-amd64` | 47,839,939 bytes |
 | `/live/filesystem.squashfs` | 404,398,080 bytes |
+| `/live/filesystem.packages` | the same 549-package manifest, embedded in the image |
 | `/boot/grub/grub_eltorito` | 31,248-byte BIOS GRUB El Torito image; catalog entry is bootable (0x88) |
 | `/boot/grub/efi.img` | 3,407,872-byte UEFI boot image |
 | `/boot/grub/i386-pc`, `/boot/grub/x86_64-efi`, `/EFI/BOOT` | GRUB modules and EFI boot files |
+| `/boot/grub/grub.cfg` | live entry contains `boot=live components quiet splash live-config.noautologin`; also a fail-safe entry and "Verify integrity of the boot medium" |
 | `/isolinux` | absent, as expected for a GRUB BIOS boot |
 
-This proves the media carries both firmware boot paths and a complete live payload.
-It does **not** prove that the kernel boots, that Plymouth renders, or that SDDM
-starts KWin.
+This proves the media carries both firmware boot paths, a complete live payload and
+the intended kernel command line. It does **not** prove that the kernel boots, that
+Plymouth renders, or that SDDM starts KWin.
 
 ## Corrections the first runs produced
 
@@ -74,7 +78,8 @@ starts KWin.
 |---|---|---|
 | #1 | failed after 105 s | `auto/build` called plain `lb build`, which re-executes `auto/build`; it recursed until `getopt: Argument list too long`. Fixed with `lb build noauto`. |
 | #2 | green, 462 MB | Ten `update-initramfs` warnings: no `zstd` in the image, so initramfs fell back to gzip. |
-| #3 | green, 461 MB | `zstd` added (initramfs 47.8 MB), and a real package list is now derived from the build log. |
+| #3 | green, 461 MB | `zstd` added (initramfs 47.8 MB), and a package list derived from the build log. |
+| #4 | green, 461 MB | The documented autologin could never happen: live-config's SDDM hook writes `/etc/sddm.conf` at boot, and that file outranks `sddm.conf.d`. The hook is now disabled with `live-config.noautologin`, so the image shows the SDDM greeter. The derived package list was also replaced with live-build's own manifest: the derived file had 50 packages that are not in the image and was missing 130 that are; the real count is 549. |
 
 Problems found by inspecting the configuration before any run:
 
@@ -93,19 +98,19 @@ Problems found by inspecting the configuration before any run:
 | Check | Result |
 |---|---|
 | Target archive | Debian 13 trixie `main`, `contrib`, `non-free-firmware` binary-amd64 indexes fetched from `deb.debian.org` |
-| Every package in the v0.1 list | **28/28 present** in the trixie index (27 listed plus `zstd`), names and versions recorded |
+| Every package in the v0.1 list | **28/28 present** in the trixie index; the list has 28 entries including `zstd` |
 | live-build version | Debian `1:20250505+deb13u1` extracted and inspected. Ubuntu 24.04 ships `3.0~a57` (a 2015 fork with a different option set); the build therefore runs in a `debian:trixie` container |
 | live-build options | `auto/config` was **executed** against live-build 20250505: `lb config` exited 0 and wrote the expected values (`LB_BOOTLOADER_BIOS="grub-pc"`, `LB_BOOTLOADER_EFI="grub-efi"`, `LB_LINUX_PACKAGES="linux-image"`, `LB_APT_RECOMMENDS="false"`, `LB_CHROOT_FILESYSTEM="squashfs"`) |
 | Generated package lists | `lb config` writes `config/package-lists/live.list.chroot` and does **not** delete the committed `freebuff.list.chroot` |
-| Live session | `live-config` 11.0.5 creates user `user`/`live` (`LIVE_USERNAME="user"` in `init-config.sh`) and writes `/etc/sddm.conf` at boot. Its SDDM hook leaves `Session=` empty unless the session manager is Plasma or LXQt, so `/etc/sddm.conf.d/10-freebuff.conf` sets `Session=freebuff.desktop` |
-| Workflow YAML | Parses: one job, nine steps |
+| Live session | `live-config` 11.0.5 creates user `user`/`live` (`LIVE_USERNAME="user"` in `init-config.sh`). Its SDDM hook is disabled, because it writes `/etc/sddm.conf` with an empty `Session=`, and `/etc/sddm.conf` outranks `/etc/sddm.conf.d`; the greeter therefore uses the committed fragment, and the user picks the **Freebuff Desktop** session |
+| Workflow YAML | Parses: one job, seven steps |
 | Build scripts | `sh -n` clean on `auto/config`, `auto/build`, `freebuff-session` |
 
 ## Scope of the v0.1 image
 
 - Desktop: KWin 6.3 on Wayland with SDDM, the `maui` greeter theme and one terminal
   (`foot`). The Freebuff shell does not exist yet, so `freebuff-session` is an
-  explicit placeholder that autologins the live user into KWin plus a terminal.
+  explicit placeholder that starts KWin plus a terminal.
 - Not in v0.1: Flatpak store, Calamares, btrfs/snapper, firmware blobs. They belong
   to the v0.5/v1.0 milestones and are recorded in the decision record, not dropped.
 - Firmware is disabled for this proof build (`--firmware-chroot false`): QEMU needs
@@ -119,14 +124,15 @@ Problems found by inspecting the configuration before any run:
    the image is verified.
 3. Calamares with the btrfs subvolume layout has not been exercised.
 4. No hardware test has been performed (Wi-Fi, Bluetooth, audio, graphics).
-5. The live image autologins and grants the live user passwordless sudo - expected
-   for live media, not acceptable for an installed system.
+5. The live image grants the live user passwordless sudo - expected for live media,
+   not acceptable for an installed system.
 
 ## Next verification, in order
 
 1. Boot the ISO in QEMU with KVM and capture the console.
 2. Confirm Plymouth renders and that Escape shows the text boot.
-3. Confirm SDDM starts and the live user reaches KWin with a terminal.
+3. Confirm SDDM starts, `user`/`live` logs in, and the Freebuff Desktop session
+   reaches KWin with a terminal.
 4. Boot the same ISO in UEFI mode with Secure Boot off, then repeat on hardware.
 5. Calamares completes an install into a virtual disk, and the installed system boots
    and rolls back to a pre-update snapshot.
@@ -137,5 +143,5 @@ Problems found by inspecting the configuration before any run:
 |---|---|
 | Debian archive, Flathub, live-build, Calamares, KWin, Qt, PipeWire | $0 |
 | GitHub public repository + Actions standard runners | $0 |
-| Codespace interactive development (120 core-hours/month, 15 GB storage) | $0 within quota |
+| Debian packages, Codespaces interactive development (120 core-hours/month, 15 GB storage) | $0 within quota |
 | Domain, code signing certificate, hardware | Not required for v0.1; code signing is a later decision |
