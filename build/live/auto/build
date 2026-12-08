@@ -1,0 +1,14 @@
+#!/bin/sh
+# Build the image and give the artifact a predictable name.
+set -e
+
+lb build
+
+image="$(ls live-image-*.hybrid.iso 2>/dev/null | head -n 1 || true)"
+if [ -z "$image" ]; then
+	echo "build finished but produced no live-image-*.hybrid.iso" >&2
+	exit 1
+fi
+
+mv "$image" freebuff-os-v0.1-amd64.hybrid.iso
+ls -lh freebuff-os-v0.1-amd64.hybrid.iso

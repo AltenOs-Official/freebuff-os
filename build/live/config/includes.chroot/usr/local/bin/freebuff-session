@@ -1,0 +1,29 @@
+#!/bin/sh
+# Freebuff OS v0.1 placeholder session.
+#
+# The Freebuff shell does not exist yet. This starts KWin on Wayland and one
+# terminal so the image can be verified end to end; the real session replaces
+# this file when the shell lands.
+set -e
+
+export XDG_SESSION_TYPE=wayland
+export XDG_CURRENT_DESKTOP=Freebuff
+export QT_QPA_PLATFORM=wayland
+
+kwin_wayland --xwayland --socket freebuff &
+kwin_pid=$!
+
+i=0
+while [ ! -S "${XDG_RUNTIME_DIR}/freebuff" ]; do
+	i=$((i + 1))
+	if [ "$i" -ge 100 ]; then
+		echo "freebuff-session: compositor socket did not appear" >&2
+		kill "$kwin_pid" 2>/dev/null || true
+		exit 1
+	fi
+	sleep 0.1
+	kill -0 "$kwin_pid" 2>/dev/null || exit 1
+done
+
+WAYLAND_DISPLAY=freebuff foot &
+wait "$kwin_pid"

@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Freebuff Desktop
+Comment=KWin with a terminal - placeholder until the Freebuff shell exists
+Exec=/usr/local/bin/freebuff-session
+DesktopNames=Freebuff

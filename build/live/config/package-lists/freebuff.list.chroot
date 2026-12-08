@@ -1,0 +1,46 @@
+# Freebuff OS v0.1 "Proof" - every package below exists in Debian 13 (trixie).
+#
+# live-build adds live-boot, live-config, live-config-systemd and systemd-sysv
+# itself, plus linux-image-amd64 (scheduled by auto/config).
+#
+# `--apt-recommends false` is set, so packages that Debian only recommends are
+# listed explicitly where v0.1 needs them (user-setup, locales, wpasupplicant,
+# sddm-theme-maui, libgl1-mesa-dri, fonts-dejavu-core).
+#
+# The store (Flatpak) and the Calamares installer belong to v0.5/v1.0 and are
+# deliberately not in this image. Firmware is off for the QEMU proof build.
+
+# Base system
+sudo
+polkitd
+ca-certificates
+user-setup
+locales
+keyboard-configuration
+live-tools
+
+# Networking (Decision 26)
+network-manager
+wpasupplicant
+bluez
+
+# Audio (Decision 40)
+pipewire
+pipewire-pulse
+wireplumber
+
+# Desktop foundation (Decision 33)
+kwin-wayland
+qt6-wayland
+libgl1-mesa-dri
+qml6-module-qtquick
+qml6-module-qtquick-controls
+qml6-module-qtquick-layouts
+fonts-dejavu-core
+sddm
+sddm-theme-maui
+foot
+
+# Boot experience (Decision 17)
+plymouth
+plymouth-themes
