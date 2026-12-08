@@ -72,10 +72,10 @@ needed after a fresh checkout. CI artifacts are deliberately short-lived
 
 ## Using the live image
 
-The image starts at the **SDDM greeter**, which stands in for the Freebuff login
-screen (Decision 16) until that screen exists. Log in as `user` with password
-`live` (the live-config default) and choose the **Freebuff Desktop** session,
-which is the placeholder that starts KWin and one terminal. Autologin is
+The image is configured to start at the **SDDM greeter**, which stands in for the
+Freebuff login screen (Decision 16) until that screen exists. Log in as `user`
+with password `live` (the live-config default) and choose the **Freebuff Desktop**
+session, which is the placeholder that starts KWin and one terminal. Autologin is
 disabled on the kernel command line with `live-config.noautologin`: live-config's
 SDDM hook writes `/etc/sddm.conf`, which outranks the `sddm.conf.d` fragment, so
 leaving it on would silently override the greeter configuration.

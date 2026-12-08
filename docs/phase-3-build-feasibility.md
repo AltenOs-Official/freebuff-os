@@ -51,7 +51,7 @@ of the public repository's `build-iso` workflow, commit `2865dea`:
 | Packages in the image | **549**, from live-build's `live-image-amd64.packages` (tab-separated name and version) |
 | Warnings | one benign: `Skipping removal of chroot_debianchroot, it is not applied` |
 
-Runs #2 and #3 produced images of the same size with the same package set but a
+Runs #3 and #4 produced images of the same size with the same package set but a
 different hash: run #4 adds `live-config.noautologin` to the kernel command line.
 The checksum was verified locally with `sha256sum -c` against the file produced in
 CI. The ISO was then read back with `pycdlib`:
@@ -79,7 +79,7 @@ Plymouth renders, or that SDDM starts KWin.
 | #1 | failed after 105 s | `auto/build` called plain `lb build`, which re-executes `auto/build`; it recursed until `getopt: Argument list too long`. Fixed with `lb build noauto`. |
 | #2 | green, 462 MB | Ten `update-initramfs` warnings: no `zstd` in the image, so initramfs fell back to gzip. |
 | #3 | green, 461 MB | `zstd` added (initramfs 47.8 MB), and a package list derived from the build log. |
-| #4 | green, 461 MB | The documented autologin could never happen: live-config's SDDM hook writes `/etc/sddm.conf` at boot, and that file outranks `sddm.conf.d`. The hook is now disabled with `live-config.noautologin`, so the image shows the SDDM greeter. The derived package list was also replaced with live-build's own manifest: the derived file had 50 packages that are not in the image and was missing 130 that are; the real count is 549. |
+| #4 | green, 461 MB | The documented autologin could never happen: live-config's SDDM hook writes `/etc/sddm.conf` at boot, and that file outranks `sddm.conf.d`. The hook is now disabled with `live-config.noautologin`, so the image is configured to show the SDDM greeter. The derived package list was also replaced with live-build's own manifest: the derived file had 50 packages that are not in the image and was missing 130 that are; the real count is 549. |
 
 Problems found by inspecting the configuration before any run:
 
@@ -102,7 +102,8 @@ Problems found by inspecting the configuration before any run:
 | live-build version | Debian `1:20250505+deb13u1` extracted and inspected. Ubuntu 24.04 ships `3.0~a57` (a 2015 fork with a different option set); the build therefore runs in a `debian:trixie` container |
 | live-build options | `auto/config` was **executed** against live-build 20250505: `lb config` exited 0 and wrote the expected values (`LB_BOOTLOADER_BIOS="grub-pc"`, `LB_BOOTLOADER_EFI="grub-efi"`, `LB_LINUX_PACKAGES="linux-image"`, `LB_APT_RECOMMENDS="false"`, `LB_CHROOT_FILESYSTEM="squashfs"`) |
 | Generated package lists | `lb config` writes `config/package-lists/live.list.chroot` and does **not** delete the committed `freebuff.list.chroot` |
-| Live session | `live-config` 11.0.5 creates user `user`/`live` (`LIVE_USERNAME="user"` in `init-config.sh`). Its SDDM hook is disabled, because it writes `/etc/sddm.conf` with an empty `Session=`, and `/etc/sddm.conf` outranks `/etc/sddm.conf.d`; the greeter therefore uses the committed fragment, and the user picks the **Freebuff Desktop** session |
+| Live session | `live-config` 11.0.5 creates user `user`/`live` (`LIVE_USERNAME="user"` in `init-config.sh`). Its SDDM hook is disabled, because it writes `/etc/sddm.conf` with an empty `Session=`, and `/etc/sddm.conf` outranks `/etc/sddm.conf.d`; the greeter is therefore configured to use the committed fragment, and the user picks the **Freebuff Desktop** session |
+| Session script | `freebuff-session` tested with stubbed `kwin_wayland`/`foot`: a stale socket is removed and the terminal starts against the new one; a compositor that exits immediately makes the script exit 1 without starting the terminal |
 | Workflow YAML | Parses: one job, seven steps |
 | Build scripts | `sh -n` clean on `auto/config`, `auto/build`, `freebuff-session` |
 
@@ -143,5 +144,5 @@ Problems found by inspecting the configuration before any run:
 |---|---|
 | Debian archive, Flathub, live-build, Calamares, KWin, Qt, PipeWire | $0 |
 | GitHub public repository + Actions standard runners | $0 |
-| Debian packages, Codespaces interactive development (120 core-hours/month, 15 GB storage) | $0 within quota |
+| Codespace interactive development (120 core-hours/month, 15 GB storage) | $0 within quota |
 | Domain, code signing certificate, hardware | Not required for v0.1; code signing is a later decision |
