@@ -4,14 +4,19 @@
 # Plymouth ships no theme selection and paints nothing when none is set: the
 # boot test of runs #8 and #9 (QEMU, BIOS and UEFI) recorded a black screen from
 # the kernel until SDDM, with only the plymouth-quit message appearing. The
-# spinner-family themes ship in plymouth-themes; spinfinity is used because it is
-# a plain animated mark with no Debian branding on it.
+# spinner-family themes ship in plymouth-themes; spinfinity is one of them.
+# It is not a Freebuff mark: the image still uses a stock Plymouth theme.
 #
 # -R also rebuilds the initramfs, which is where the splash actually starts;
 # live-build rebuilds it again later if it wants to, and the selection is kept in
 # /etc/alternatives/default.plymouth and /etc/plymouth/plymouthd.conf.
 set -e
 
-if [ -x /usr/sbin/plymouth-set-default-theme ]; then
-	/usr/sbin/plymouth-set-default-theme -R spinfinity
+# Fail the build if the tool is missing: skipping the selection would produce a
+# green build whose image has no splash at all.
+if [ ! -x /usr/sbin/plymouth-set-default-theme ]; then
+	echo "plymouth-set-default-theme is missing; the image would boot with no splash" >&2
+	exit 1
 fi
+
+/usr/sbin/plymouth-set-default-theme -R spinfinity

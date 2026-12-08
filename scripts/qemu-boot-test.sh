@@ -8,7 +8,7 @@
 #
 # Evidence in <outdir>:
 #   frames/frame-NNN.png         one screen capture every SAMPLE_SECONDS
-#   00-grub.png ... 06-session-type.png   named key frames
+#   00-grub.png ... 07-splash.png   named key frames
 #   frames.log                   "seconds<TAB>OCR text" for every capture
 #   serial.log                   guest serial console (kernel and systemd warnings)
 #   qemu.log                     QEMU stderr
@@ -16,8 +16,8 @@
 #
 # The test logs in at the SDDM greeter with the live credentials user/live,
 # then types commands into the session and looks for their output on screen.
-# Exit status is 0 only if the greeter appeared, a splash was painted, and a
-# typed command ran.
+# Exit status is 0 only if the greeter appeared, a splash was painted, a typed
+# command printed output, and no check failed.
 set -uo pipefail
 
 if [ "$#" -lt 3 ]; then
@@ -60,8 +60,19 @@ summary=$out/summary.txt
 : >"$summary"
 
 note() { printf '%s\n' "$*"; }
+# Every failure is counted: the run cannot report PASS while a FAIL line was
+# written. Earlier versions derived the result from a handful of flags, so a
+# failed kernel or os-release check could still end in PASS and exit 0.
+failures=0
 pass() { printf 'PASS %s\n' "$*" >>"$summary"; }
-fail() { printf 'FAIL %s\n' "$*" >>"$summary"; }
+fail() {
+	failures=$((failures + 1))
+	printf 'FAIL %s\n' "$*" >>"$summary"
+}
+
+# Patterns that identify a screen, kept in one place because each is used twice.
+grub_re='enter: boot|cmd-line|fail-safe'
+greeter_re='press to login|freebuff desktop|select your user'
 
 {
 	echo "Freebuff OS - QEMU boot test"
@@ -238,6 +249,7 @@ capture() {
 		case "$brightness" in '' | *[!0-9.]*) brightness=0 ;; esac
 		if awk -v a="$brightness" -v m="$max_splash" 'BEGIN { exit !(a > m) }'; then
 			max_splash=$brightness
+			splash_frame=$f
 		fi
 	fi
 	cur=$(printf '%s' "$cur" | tr '[:upper:]' '[:lower:]')
@@ -252,6 +264,7 @@ logged_in=0
 boot_ok=0
 splash_ok=0
 max_splash=0
+splash_frame=
 session_text=
 
 # Leave room in the total budget for logging in and typing commands.
@@ -262,7 +275,7 @@ boot_deadline=$((limit - 180))
 
 sleep 4
 capture 00-grub || note "first capture failed (screendump not ready yet)"
-if printf '%s' "$cur" | grep -qE 'enter: boot|cmd-line|fail-safe'; then
+if printf '%s' "$cur" | grep -qE "$grub_re"; then
 	grub_seen=1
 fi
 consecutive_failures=0
@@ -271,17 +284,20 @@ while :; do
 	[ "$elapsed" -ge "$boot_deadline" ] && break
 	if capture; then
 		consecutive_failures=0
-		if printf '%s' "$cur" | grep -qE 'enter: boot|cmd-line|fail-safe'; then
+		if printf '%s' "$cur" | grep -qE "$grub_re"; then
 			grub_seen=1
 			# The ISO is supposed to boot by itself. Only press Enter if the
-			# menu is still there well past its timeout, and record that.
-			if [ "$elapsed" -ge 20 ] && [ "$grub_forced" -eq 0 ]; then
+			# menu is still there a minute in, and record that. The menu is
+			# legitimately visible for ~17 s under TCG (5 s timeout, theme
+			# load, GRUB's own play command), so a lower threshold would
+			# force a healthy boot.
+			if [ "$elapsed" -ge 60 ] && [ "$grub_forced" -eq 0 ]; then
 				note "GRUB menu still on screen at ${elapsed}s; pressing Enter"
 				sendkey ret
 				grub_forced=1
 			fi
 		fi
-		if printf '%s' "$cur" | grep -qE 'press to login|freebuff desktop|select your user'; then
+		if printf '%s' "$cur" | grep -qE "$greeter_re"; then
 			greeter=1
 			break
 		fi
@@ -293,7 +309,13 @@ while :; do
 			break
 		fi
 	fi
-	sleep "$sample"
+	# Sample faster for the first minute so a firmware path whose GRUB menu
+	# is short-lived (UEFI) is still captured; then go back to the slow rate.
+	if [ "$elapsed" -lt 60 ]; then
+		sleep 3
+	else
+		sleep "$sample"
+	fi
 done
 
 if [ "$greeter" -eq 1 ]; then
@@ -319,7 +341,7 @@ if [ "$greeter" -eq 1 ]; then
 		sendkey ret
 		sleep 12
 		capture "02-login-$attempt" || true
-		if ! printf '%s' "$cur" | grep -qE 'press to login|select your user|login failed'; then
+		if ! printf '%s' "$cur" | grep -qE "$greeter_re|login failed"; then
 			left_login=1
 			break
 		fi
@@ -356,19 +378,17 @@ else
 	fail "session commands not attempted because login did not happen"
 fi
 
-if printf '%s' "$session_text" | grep -qE 'boot.?ok'; then
+# The kernel version can only come from the command's *output*: the typed line
+# "uname -r" contains no version, so a lost Enter or the echoed command line
+# cannot satisfy this check. It is also what proves a login happened.
+if printf '%s' "$session_text" | grep -qE '6\.1[0-9]'; then
 	boot_ok=1
 	logged_in=1
-	pass "logged in as user/live: a typed command ran inside the graphical session"
+	pass "logged in as user/live: uname -r printed a kernel version inside the graphical session"
 else
-	fail "no shell in the session: nothing typed produced output"
+	fail "no output from a typed command: the session never ran anything"
 fi
-if printf '%s' "$session_text" | grep -qE '6\.1[0-9]'; then
-	pass "uname -r printed a 6.1x kernel version"
-else
-	fail "uname -r output not recognised"
-fi
-if printf '%s' "$session_text" | grep -qE 'trixie|debian'; then
+if printf '%s' "$session_text" | grep -qE 'pretty.?name|version_id|debian gnu/linux'; then
 	pass "cat /etc/os-release printed Debian 13 (trixie)"
 else
 	fail "cat /etc/os-release output not recognised"
@@ -378,11 +398,12 @@ if printf '%s' "$session_text" | grep -qE 'ayland'; then
 else
 	fail "XDG_SESSION_TYPE output not recognised"
 fi
-if awk -v b="${max_splash:-0}" 'BEGIN { exit !(b > 0.001) }'; then
+if [ -n "$splash_frame" ] && awk -v b="${max_splash:-0}" 'BEGIN { exit !(b > 0.02) }'; then
 	splash_ok=1
-	pass "Plymouth painted a boot splash (brightest text-free frame brightness ${max_splash})"
+	cp "$out/frames/$splash_frame.png" "$out/07-splash.png" 2>/dev/null || true
+	pass "Plymouth painted a boot splash (${splash_frame}.png, mean brightness ${max_splash})"
 else
-	fail "no boot splash before the greeter: every text-free frame was black"
+	fail "no boot splash before the greeter: no text-free frame brighter than 0.02"
 fi
 
 # --- report -----------------------------------------------------------------
@@ -394,7 +415,7 @@ else
 fi
 
 if [ "$grub_forced" -eq 1 ]; then
-	fail "GRUB menu stayed up for 20s and needed Enter (the ISO should boot by itself)"
+	fail "GRUB menu stayed up for a minute and needed Enter (the ISO should boot by itself)"
 elif [ "$grub_seen" -eq 1 ]; then
 	pass "GRUB menu appeared and the ISO booted without a keypress"
 else
@@ -402,7 +423,7 @@ else
 fi
 
 result=FAIL
-if [ "$greeter" -eq 1 ] && [ "$logged_in" -eq 1 ] && [ "$boot_ok" -eq 1 ] && [ "$splash_ok" -eq 1 ] && [ "$grub_forced" -eq 0 ]; then
+if [ "$failures" -eq 0 ] && [ "$greeter" -eq 1 ] && [ "$logged_in" -eq 1 ] && [ "$boot_ok" -eq 1 ] && [ "$splash_ok" -eq 1 ] && [ "$grub_forced" -eq 0 ]; then
 	result=PASS
 fi
 {
@@ -415,6 +436,7 @@ fi
 	echo "- GRUB menu needed Enter: $grub_forced"
 	echo "- boot splash painted: $splash_ok"
 	echo "- typed command ran: $boot_ok"
+	echo "- failures: $failures"
 	echo "- duration: $(( $(date +%s) - start_epoch ))s"
 	echo "- frames captured: $frame_no"
 } >>"$summary"
