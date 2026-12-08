@@ -35,9 +35,9 @@ Both boot tests prove: the SDDM greeter rendered with the Freebuff Desktop sessi
 selected; `user`/`live` logged in; a typed `echo freebuff_boot_ok` ran in the
 session; `uname -r` printed `6.12.121+deb13-amd64`; `/etc/os-release` printed
 Debian 13 "trixie"; `echo $XDG_SESSION_TYPE` printed `wayland`; a bright, text-free
-frame appeared before the greeter (Plymouth splash, mean brightness 0.303); and the
-GRUB menu appeared and booted the ISO without a keypress. Both firmwares captured
-the menu on this run.
+frame appeared before the greeter (the check measures brightness; the kept frame is
+Plymouth's `spinfinity` splash, mean 0.303); and the GRUB menu appeared and booted
+the ISO without a keypress. Both firmwares captured the menu on this run.
 
 The test drives QEMU with TCG, because hosted runners have no `/dev/kvm`: those are
 emulation times, not hardware times. Nothing was tested on real hardware.
