@@ -1,36 +1,38 @@
 # Boot-test evidence
 
 Machine-readable record of the QEMU boot test of run
-[#11](https://github.com/AltenOs-Official/freebuff-os/actions/runs/48152418868)
-(commit `ab25f9a`), ISO SHA-256
-`158a9f5000edf8a032aee0c7f874dd260adcdd95841fbb9adf87a20a3dfbf2f3`.
+[#12](https://github.com/AltenOs-Official/freebuff-os/actions/runs/48159800264)
+(commit `8f0269d`), ISO SHA-256
+`e3c9266ef5a52887fa13b3e0779e0201fc69e971df5cb036d1482a31233665fa`.
 
 The harness boots the ISO under TCG, screenshots through the QEMU monitor every
-~10 s, reads each frame with `tesseract`, logs in as `user`/`live` by sending real
-key events, and types commands into the session.
+~10 s (every 3 s until the greeter is found, so a short-lived GRUB menu is caught),
+reads each frame with `tesseract`, logs in as `user`/`live` by sending real key
+events, and types commands into the session. PASS requires zero FAIL lines; each
+summary now carries a `failures:` count.
 
 ## What is committed here
 
 | File | Contents |
 |---|---|
-| `run-11-bios-summary.txt` | PASS/FAIL lines and the result block for the BIOS run: PASS, greeter at 99 s, splash painted, logged in, 15 frames, 170 s |
-| `run-11-uefi-summary.txt` | The same for UEFI: PASS, greeter at 98 s, 16 frames, 167 s, and INFO for the uncaptured GRUB menu |
+| `run-12-bios-summary.txt` | BIOS result: PASS, 0 failures, greeter at 124 s, splash `frame-016` at brightness 0.303, 28 frames, 195 s |
+| `run-12-uefi-summary.txt` | UEFI result: PASS, 0 failures, greeter at 93 s, splash `frame-014`, GRUB menu captured, 26 frames, 162 s |
 
-The screenshots are not committed: the two artifacts hold 568 KB of PNGs, and
+The screenshots are not committed: the two artifacts hold ~2.6 MB of PNGs, and
 artifacts are the right home for images that a rerun regenerates. Each run uploads
 `boot-test-bios` and `boot-test-uefi` with `summary.txt`, `frames.log` (every
-capture as `seconds<TAB>OCR text`), `serial.log`, `qemu.log` and
-`frames/frame-NNN.png` (7-day retention). Run the harness locally
+capture as `seconds<TAB>OCR text`), `serial.log`, `qemu.log`, `frames/frame-NNN.png`
+and the named frames below (7-day retention). Run the harness locally
 (`scripts/qemu-boot-test.sh <iso> bios <outdir>`) to reproduce them.
 
-## What the screenshots in the artifacts show
+## Named frames in the artifacts
 
-| File in the artifact | What it shows |
+| File | What it shows |
 |---|---|
-| `00-grub.png` (captured at 10 s) | The GRUB menu with its theme loaded: "Live system (amd64)", the fail-safe entry, Utilities, and the `enter: boot` / `e: options` / `c: cmd-line` hint. The summary records that the ISO booted without a keypress. |
-| `frames/frame-004.png` (27 s) | Plymouth's `spinfinity` splash: full-screen blue with the red spinner. Mean brightness 0.303, which is how the splash check passes. |
-| `01-greeter.png` (99 s BIOS, 98 s UEFI) | SDDM with the `maui` theme: the session selector reads "Freebuff Desktop", the user tile "DEBIAN LIVE USER", the prompt "Select your user and enter password". |
-| `05-os-release.png` | The `foot` terminal after `echo freebuff_boot_ok`, `uname -r` and `cat /etc/os-release`: `freebuff_boot_ok`, `6.12.121+deb13-amd64`, Debian 13 (trixie), `VERSION_ID="13"`, `BUILD_ID=20261208T202212Z`. The compositor is bare KWin: no wallpaper or panel exists yet. |
+| `00-grub.png` | The GRUB menu with its theme loaded: "Live system (amd64)", the fail-safe entry, Utilities, and the `enter: boot` / `e: options` / `c: cmd-line` hint. Captured on both firmwares in run #12. |
+| `07-splash.png` | The brightest text-free frame before the greeter: Plymouth's `spinfinity` splash, full-screen blue with the red spinner, mean brightness 0.303. |
+| `01-greeter.png` | SDDM with the `maui` theme: the session selector reads "Freebuff Desktop", the user tile "DEBIAN LIVE USER", the prompt "Select your user and enter password". |
+| `05-os-release.png` | The `foot` terminal after `echo freebuff_boot_ok`, `uname -r` and `cat /etc/os-release`: `freebuff_boot_ok`, `6.12.121+deb13-amd64`, Debian 13 (trixie), `VERSION_ID="13"`, `BUILD_ID=20261208T210019Z`. The compositor is bare KWin: no wallpaper or panel exists yet. |
 | `06-session-type.png` | The same terminal after `echo $XDG_SESSION_TYPE`: `wayland`. |
 
 ## What this evidence does not show

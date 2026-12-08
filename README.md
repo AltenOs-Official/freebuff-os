@@ -6,7 +6,7 @@ A Linux-based operating system with its own desktop environment, built on Debian
 BIOS and UEFI: GRUB hands over to a Debian 13 kernel, Plymouth paints a splash,
 SDDM offers the **Freebuff Desktop** session, `user`/`live` logs in, and the
 placeholder KWin session runs a `foot` terminal on Wayland. Every claim below is
-backed by a recorded boot test (run [#11](https://github.com/AltenOs-Official/freebuff-os/actions/runs/48152418868));
+backed by a recorded boot test (run [#12](https://github.com/AltenOs-Official/freebuff-os/actions/runs/48159800264));
 what was not tested is listed as not tested.
 
 The Freebuff desktop shell does not exist yet: `freebuff-session` is a placeholder
@@ -16,29 +16,28 @@ session name.
 
 ## Boot verification
 
-Run [#11](https://github.com/AltenOs-Official/freebuff-os/actions/runs/48152418868)
-of the `build-iso` workflow, commit `ab25f9a`, on a standard 4-vCPU
+Run [#12](https://github.com/AltenOs-Official/freebuff-os/actions/runs/48159800264)
+of the `build-iso` workflow, commit `8f0269d`, on a standard 4-vCPU
 `ubuntu-24.04` runner:
 
 | Field | Value |
 |---|---|
 | ISO | `freebuff-os-v0.1-amd64.hybrid.iso` |
 | Size | 496,089,540 bytes (473.1 MiB) |
-| SHA-256 | `158a9f5000edf8a032aee0c7f874dd260adcdd95841fbb9adf87a20a3dfbf2f3` |
-| Build job | 7 min 25 s (20:19:32 to 20:26:57 UTC) |
+| SHA-256 | `e3c9266ef5a52887fa13b3e0779e0201fc69e971df5cb036d1482a31233665fa` |
+| Build job | 8 min 16 s (20:58:16 to 21:06:32 UTC) |
 | Packages in the image | 549, from live-build's own `live-image-amd64.packages` manifest |
 | Kernel | `6.12.121+deb13-amd64` |
-| Boot test, BIOS | **PASS** in 217 s |
-| Boot test, UEFI | **PASS** in 257 s |
+| Boot test, BIOS | **PASS**: job 220 s, harness 195 s, 0 failures |
+| Boot test, UEFI | **PASS**: job 219 s, harness 162 s, 0 failures |
 
 Both boot tests prove: the SDDM greeter rendered with the Freebuff Desktop session
 selected; `user`/`live` logged in; a typed `echo freebuff_boot_ok` ran in the
 session; `uname -r` printed `6.12.121+deb13-amd64`; `/etc/os-release` printed
 Debian 13 "trixie"; `echo $XDG_SESSION_TYPE` printed `wayland`; a bright, text-free
-frame appeared before the greeter (Plymouth splash, mean brightness 0.303); and
-GRUB booted the ISO without a keypress. On UEFI the firmware boots the ISO straight
-into GRUB and the menu was not captured, which the test records as INFO rather than
-PASS.
+frame appeared before the greeter (Plymouth splash, mean brightness 0.303); and the
+GRUB menu appeared and booted the ISO without a keypress. Both firmwares captured
+the menu on this run.
 
 The test drives QEMU with TCG, because hosted runners have no `/dev/kvm`: those are
 emulation times, not hardware times. Nothing was tested on real hardware.
@@ -56,7 +55,7 @@ that touches `build/**`, `scripts/**` or the workflow.
 | `docs/decisions/` | The canonical decision record (Decisions 1-52) with statuses |
 | `docs/architecture.md` | The selected stack and why each component was chosen |
 | `docs/phase-3-build-feasibility.md` | What was measured, what was fixed, and what is still unverified |
-| `docs/evidence/` | Boot-test screenshots and summaries from run #11 |
+| `docs/evidence/` | Boot-test summaries and evidence notes from run #12 |
 | `build/live/` | live-build configuration for the Debian 13 hybrid ISO |
 | `build/live/config/includes.chroot/` | Files placed in the image (placeholder session, SDDM configuration) |
 | `scripts/qemu-boot-test.sh` | Boots an ISO in QEMU and proves the greeter, login and session on screen |
