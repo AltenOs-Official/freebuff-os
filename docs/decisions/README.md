@@ -1,7 +1,8 @@
 # Decision record
 
-Canonical status of every official decision. Decisions 1-32 come from the project
-specification; 33-47 were made during Phase 2 (technical architecture).
+Canonical status of every official decision. Decisions 1–32 come from the project
+specification; 33–47 were made during Phase 2 (technical architecture); 48–52 were
+made during Phase 3 to build and verify the first bootable image.
 A decision marked *conditional* is confirmed, with a stated dependency.
 
 | # | Subject | Status |
@@ -18,41 +19,46 @@ A decision marked *conditional* is confirmed, with a stated dependency.
 | 10 | Automatic theme updates | Confirmed |
 | 11 | Essential security | Confirmed |
 | 12 | Mandatory security updates and rollback | Confirmed |
-| 13 | Application installation strategy | Confirmed - store + manual + APT, via Decision 32 |
+| 13 | Application installation strategy | Confirmed — store + manual + APT, via Decision 32 |
 | 14 | Chromium-based default browser | Confirmed |
-| 15 | File manager | **Confirmed - Option B**, complete |
+| 15 | File manager | **Confirmed — Option B**, complete |
 | 16 | Freebuff login screen | Confirmed |
-| 17 | Boot screen | **Confirmed - Option A**, animated with fallbacks |
+| 17 | Boot screen | **Confirmed — Option A**, animated with fallbacks |
 | 18 | Main account and guest session | Confirmed |
-| 19 | Manual Freebuff Cloud synchronisation | Confirmed, *conditional* - no file-sync API exists today |
+| 19 | Manual Freebuff Cloud synchronisation | Confirmed, *conditional* — no file-sync API exists today |
 | 20 | Desktop and Freebuff dashboard | Confirmed |
 | 21 | Advanced widgets | Confirmed |
 | 22 | Buffy and system assistant | Confirmed as requirement |
 | 23 | Assistant taskbar access | Confirmed |
 | 24 | Essential audio | Confirmed |
 | 25 | Advanced power management | Confirmed |
-| 26 | Network management | **Confirmed - Option B**, complete |
+| 26 | Network management | **Confirmed — Option B**, complete |
 | 27 | Advanced display management | Confirmed |
 | 28 | Controlled customisation | Confirmed |
 | 29 | Hybrid user sessions | Confirmed |
-| 30 | Official Freebuff authentication | Confirmed, *conditional* - OIDC exists; client permission pending |
-| 31 | Hybrid local and Cloud storage | Confirmed, *conditional* - see Decision 19 |
-| 32 | Application installation options | **Confirmed - Option C**, with five policies |
-| 33 | Desktop foundation | **Confirmed - KWin 6.3 + custom Qt 6/QML shell** |
-| 34 | Linux base | **Confirmed - Debian 13 "trixie", amd64** |
-| 35 | Boot chain | **Confirmed - GRUB, BIOS and UEFI** |
-| 36 | Kernel and drivers | **Confirmed - Debian 6.12 LTS + firmware + backports** |
-| 37 | Init and services | **Confirmed - systemd 257** |
-| 38 | Filesystem and updates | **Confirmed - btrfs + snapper snapshots, mutable root** |
-| 39 | Users and sessions | **Confirmed - main user + ephemeral guest account** |
-| 40 | Audio | **Confirmed - PipeWire + WirePlumber** |
-| 41 | Packaging layout | **Confirmed - image / store (Flatpak) / gated manual** |
-| 42 | Theme synchronisation security | **Confirmed - signed token manifest, no code** |
-| 43 | Authentication model | **Confirmed - local PAM login, OIDC session linked after login** |
-| 44 | Assistant architecture | **Confirmed - deterministic, brokered, confirmation required** |
-| 45 | Recovery | **Confirmed - snapshots + rescue environment** |
-| 46 | Installer | **Confirmed - Calamares 3.3** |
-| 47 | Live media | **Confirmed - hybrid ISO via live-build, no persistence by default** |
+| 30 | Official Freebuff authentication | Confirmed, *conditional* — OIDC exists; client permission pending |
+| 31 | Hybrid local and Cloud storage | Confirmed, *conditional* — see Decision 19 |
+| 32 | Application installation options | **Confirmed — Option C**, with five policies |
+| 33 | Desktop foundation | **Confirmed — KWin 6.3 + custom Qt 6/QML shell** |
+| 34 | Linux base | **Confirmed — Debian 13 "trixie", amd64** |
+| 35 | Boot chain | **Confirmed — GRUB, BIOS and UEFI** |
+| 36 | Kernel and drivers | **Confirmed — Debian 6.12 LTS + firmware + backports** |
+| 37 | Init and services | **Confirmed — systemd 257** |
+| 38 | Filesystem and updates | **Confirmed — btrfs + snapper snapshots, mutable root** |
+| 39 | Users and sessions | **Confirmed — main user + ephemeral guest account** |
+| 40 | Audio | **Confirmed — PipeWire + WirePlumber** |
+| 41 | Packaging layout | **Confirmed — image / store (Flatpak) / gated manual** |
+| 42 | Theme synchronisation security | **Confirmed — signed token manifest, no code** |
+| 43 | Authentication model | **Confirmed — local PAM login, OIDC session linked after login** |
+| 44 | Assistant architecture | **Confirmed — deterministic, brokered, confirmation required** |
+| 45 | Recovery | **Confirmed — snapshots + rescue environment** |
+| 46 | Installer | **Confirmed — Calamares 3.3** |
+| 47 | Live media | **Confirmed — hybrid ISO via live-build, no persistence by default** |
+| 48 | GRUB timeout for live media | **Confirmed — 5 s** via an overlay at `config/bootloaders/grub-pc/config.cfg`. live-build never writes a `timeout`, and GRUB's default of -1 waits forever: run #7 sat on the menu for ten minutes |
+| 49 | GRUB font in the image | **Confirmed — stage `unicode.pf2` at `/boot/grub/fonts/`** with `binary_includes`. The theme otherwise logs a missing-font error and the menu falls back to unthemed text |
+| 50 | Boot splash | **Confirmed — Plymouth `spinfinity`**, selected by a chroot hook that also rebuilds the initramfs, plus `plymouth.ignore-serial-consoles`. Plymouth ships no selection and paints nothing without one, and it deliberately hides the splash when a serial console exists |
+| 51 | Serial console | **Confirmed — `console=ttyS0,115200 console=tty0`**, diagnostic only, `tty0` last so `/dev/console` stays on the screen. Quiet once the splash runs, because the screen belongs to Plymouth |
+| 52 | Boot verification | **Confirmed — every build boots the ISO under BIOS and UEFI** with `scripts/qemu-boot-test.sh` (TCG, since hosted runners have no `/dev/kvm`). It gates on greeter, painted splash, login, a typed command and an unforced GRUB boot, and uploads screenshots, OCR log and summary |
 
 ## Conditions attached to confirmed decisions
 
@@ -72,10 +78,21 @@ A decision marked *conditional* is confirmed, with a stated dependency.
 How the confirmed decisions are implemented at v0.1. These record the work; they
 do not change any decision.
 
-- **Decision 35:** GRUB for both firmware paths - `--bootloaders "grub-pc,grub-efi"`.
+- **Decision 35:** GRUB for both firmware paths — `--bootloaders "grub-pc,grub-efi"`.
 - **Decision 36:** firmware (`firmware-linux`) is left out of the v0.1 proof image and
   added when hardware testing starts; the kernel is Debian's `linux-image-amd64`.
 - **Decision 33:** the shell does not exist yet, so the image ships `freebuff-session`
   (KWin plus one terminal) and SDDM's `maui` theme as explicit placeholders.
 - **Decisions 32/41/46:** Flatpak, Calamares, btrfs and snapper are not in v0.1; they
   arrive with v0.5 (store, snapshots) and v1.0 (installer).
+- **Decisions 3, 9, 16, 17:** the boot splash and the greeter are stock (`spinfinity`,
+  `maui`), and the session is a placeholder that starts KWin and `foot`. The Freebuff
+  identity, the login screen and the desktop shell are not implemented; the boot test
+  proves that the mechanisms work, not that they are branded.
+- **Decision 35:** the GRUB menu boots the ISO on both firmware paths without a
+  keypress (5 s timeout), and the serial console makes a failed boot diagnosable
+  without a screen.
+- **Decision 52:** the boot test's PASS criteria are deliberately stricter than "it
+  started": the login is credited only when a typed command prints output, and the
+  splash only when a text-free frame is brighter than black. Both rules were added
+  after earlier runs passed or failed for the wrong reason.

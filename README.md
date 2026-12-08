@@ -87,7 +87,8 @@ live-build's package manifest to `build/live/live-image-amd64.packages`. Files
 committed through the GitHub API lose the executable bit, so `chmod +x` is
 needed after a fresh checkout. CI artifacts are deliberately short-lived
 (3 days for the ISO, 7 days for the boot-test evidence); they are not an archive,
-which is why the key frames are committed under `docs/evidence/`.
+which is why the summaries are committed and the screenshots are described in
+`docs/evidence/`.
 
 To boot an ISO locally, on a host with QEMU and ImageMagick's `convert`:
 

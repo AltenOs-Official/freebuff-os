@@ -6,10 +6,11 @@ assumption - **can a Freebuff OS image be produced at $0 from a browser-only set
 ## Answer
 
 Yes. A public GitHub repository with a standard `ubuntu-24.04` runner builds the
-Debian 13 live image in about eight minutes end to end (a 5 min 18 s build step),
-free of charge, and the resulting ISO is checksum-verified and structurally complete.
-What has **not** happened is a boot test: the image has never been started in QEMU
-or on hardware.
+Debian 13 live image in about seven and a half minutes, free of charge, and the
+resulting ISO boots to a Wayland desktop session under both BIOS and UEFI in QEMU
+(run #11, below). Nothing in the path costs money. What has **not** happened is a
+boot on real hardware, and the QEMU runs use TCG because hosted runners have no
+`/dev/kvm`.
 
 ## Host inspected
 
@@ -34,23 +35,25 @@ The planning workspace (this cloud sandbox) was measured directly:
   ~14 GB documented disk).
 - **No paid service is required anywhere in this path.**
 
-## First successful build
+## Current build
 
-Run [#5](https://github.com/AltenOs-Official/freebuff-os/actions/runs/48088924956)
-of the public repository's `build-iso` workflow, commit `a1197bb`:
+Run [#11](https://github.com/AltenOs-Official/freebuff-os/actions/runs/48152418868)
+of the public repository's `build-iso` workflow, commit `ab25f9a`:
 
 | Measurement | Value |
 |---|---|
 | ISO | `freebuff-os-v0.1-amd64.hybrid.iso` |
-| Size | **482,514,944 bytes** (460.1 MiB) |
-| SHA-256 | `4f7015f69a456477635ea47f57041160ec37a42dd2eaa1224aa9f00b17b485b1` |
-| Build step | **5 min 18 s** (15:06:34 to 15:11:52 UTC) |
-| Whole job | 8 min 06 s |
-| Kernel | `6.12.121+deb13-amd64`, 12,195,776-byte `vmlinuz` |
-| Initramfs | 47,839,947 bytes, zstd-compressed |
-| Root filesystem | `filesystem.squashfs`, 404,398,080 bytes (385.7 MiB), xz, 40.7 % of 971 MB uncompressed |
+| Size | **496,089,540 bytes** (473.1 MiB) |
+| SHA-256 | `158a9f5000edf8a032aee0c7f874dd260adcdd95841fbb9adf87a20a3dfbf2f3` |
+| Build job | **7 min 25 s** (20:19:32 to 20:26:57 UTC) |
+| Kernel | `6.12.121+deb13-amd64` |
 | Packages in the image | **549**, from live-build's `live-image-amd64.packages` (tab-separated name and version) |
 | Warnings | one benign: `Skipping removal of chroot_debianchroot, it is not applied` |
+
+The ISO in this table is 13.6 MB larger than the one read back below (run #5): the
+boot splash theme, its initramfs entry and the GRUB font account for the
+difference. The layout is unchanged, and the boot test starts the current ISO under
+both firmwares, so the additions are exercised rather than assumed.
 
 Runs #3 to #5 share the ISO size and package set but not the hash: run #4 added
 `live-config.noautologin`, and run #5 changed the session script.
@@ -69,12 +72,9 @@ CI. The ISO was then read back with `pycdlib`:
 | `/boot/grub/grub.cfg` | live entry contains `boot=live components quiet splash live-config.noautologin`; also a fail-safe entry and "Verify integrity of the boot medium" |
 | `/isolinux` | absent, as expected for a GRUB BIOS boot |
 
-This proves the media carries both firmware boot paths, a complete live payload and
-the intended kernel command line. It does **not** prove that the kernel boots, that
-Plymouth renders, or that SDDM starts KWin. The fail-safe GRUB entry keeps
-live-build's fixed command line and therefore omits `live-config.noautologin`;
-live-config attempts an autologin with no session there and falls back to the same
-greeter. The normal entry is the documented path.
+That read-back proves the media carries both firmware boot paths, a complete live
+payload and the intended kernel command line. It does not prove that anything runs;
+the boot test below does.
 
 ## Corrections the first runs produced
 
@@ -85,6 +85,12 @@ greeter. The normal entry is the documented path.
 | #3 | green, 461 MB | `zstd` added (initramfs 47.8 MB), and a package list derived from the build log. |
 | #4 | green, 461 MB | The documented autologin could never happen: live-config's SDDM hook writes `/etc/sddm.conf` at boot, and that file outranks `sddm.conf.d`. The hook is now disabled with `live-config.noautologin`, so the image is configured to show the SDDM greeter. The derived package list was also replaced with live-build's own manifest: the derived file had 50 packages that are not in the image and was missing 130 that are; the real count is 549. |
 | #5 | green, 461 MB | The session script waited for a socket without removing one left by an earlier session; a liveness check on the new compositor cannot detect that. It now deletes the socket before starting KWin, and both the stale-socket and compositor-failure paths were exercised with stubs. |
+| #6 | red | The pushed commit contained literal `@@WORKFLOW@@`/`@@SCRIPT@@` placeholders instead of file content. Fixed in `addff9f` and verified by comparing the Git blob SHAs with the local files. |
+| #7 | red | Both boot tests sat on the GRUB menu for ten minutes: live-build never writes a `timeout`, and GRUB's default is -1, so the menu waits forever. An overlay at `config/bootloaders/grub-pc/config.cfg` sets `set timeout=5`; the test now records a failure if it has to press Enter. |
+| #8 | green | First boot: greeter, login and session proven on both firmwares. OCR strictness produced two false FAILs (`6.12. 121`, missing uppercase typing), and the GRUB screen logged a missing-font error. |
+| #9 | green | The GRUB font is staged as a binary include, typed keys use real shift codes, and the patterns tolerate OCR: 7/7 BIOS, 6 PASS + 1 INFO UEFI, `XDG_SESSION_TYPE` = wayland. Frames showed the screen black from kernel to greeter. |
+| #10 | red | A Plymouth theme was selected and a serial console added: the serial console made Plymouth skip the splash, and the test's GRUB pattern matched systemd's own "configure a live system" text, pressed Enter at 38 s and reported a timeout that never happened. |
+| #11 | green | `plymouth.ignore-serial-consoles` and GRUB patterns that match GRUB's menu lines: both firmwares PASS with a painted splash (mean brightness 0.303) and an unforced GRUB boot. |
 
 Problems found by inspecting the configuration before any run:
 
@@ -122,25 +128,71 @@ Problems found by inspecting the configuration before any run:
 - Firmware is disabled for this proof build (`--firmware-chroot false`): QEMU needs
   none, and `firmware-linux` pulls every vendor blob, which would dominate the image.
 
+## Boot verification (run #11)
+
+[`scripts/qemu-boot-test.sh`](../scripts/qemu-boot-test.sh) boots an ISO and records
+what actually appears on screen. CI runs it twice per build, once per firmware, in a
+matrix job that depends on the build job.
+
+| Property | Value |
+|---|---|
+| Machine | QEMU `q35`, 4 GB, 2 vCPU, `-accel tcg,thread=multi` (no `/dev/kvm` on hosted runners) |
+| Display | `-vga std`; screenshots through the QEMU monitor's `screendump`, converted to PNG |
+| Input | QEMU monitor `sendkey` (real PS/2 key events, with shift codes for `$`, `_`, uppercase) |
+| Reading the screen | `tesseract` OCR of each frame, lowercased and whitespace-collapsed |
+| Firmware | SeaBIOS for BIOS; a copy of the OVMF variables file plus `OVMF_CODE_4M.fd` for UEFI |
+| Serial | `-serial file:serial.log`, with `console=ttyS0,115200` on the kernel command line |
+| Budget | 780 s total per run: boot to the greeter, then login and four commands |
+
+Each run PASSes only if all of these hold: the SDDM greeter was recognised; a text-free
+frame before the greeter was brighter than black (the splash); the login form
+disappeared **and** a typed `echo freebuff_boot_ok` printed its argument inside the
+session; and GRUB did not need a keypress. Failure lines carry the observed OCR text
+in `frames.log`, and the run exits non-zero if any check failed.
+
+| Run #11 | BIOS | UEFI |
+|---|---|---|
+| Result | **PASS** | **PASS** |
+| Job duration | 217 s | 257 s |
+| Greeter recognised | 99 s | 98 s |
+| Splash frame brightness | 0.303 | 0.303 |
+| GRUB | menu seen, booted without a keypress | not captured (firmware boots the ISO straight into GRUB): recorded as INFO |
+| Session | `freebuff_boot_ok`, `6.12.121+deb13-amd64`, Debian 13 trixie, `wayland` | same |
+
+The PASS/FAIL summaries are committed in [`docs/evidence/`](evidence/); the
+screenshots - including one frame that shows the whole session proof chain - are
+uploaded with the boot-test artifacts and described there.
+
+The boot test found four real defects that no static check would have caught: an
+infinite GRUB timeout, a GRUB theme loading without its font, a Plymouth splash that
+was never painted, and a second Plymouth regression caused by the serial console
+added to diagnose the first. Its own false positives mattered too: a loose GRUB
+pattern matched systemd's boot text, and the original login check credited a login
+when the greeter merely redrew.
+
 ## What remains unverified
 
-1. **The ISO has never been booted.** Kernel start-up, Plymouth, the GRUB menu,
-   SDDM, the placeholder KWin session and the terminal are all unexercised.
-2. GRUB's BIOS path has not been booted in QEMU or on hardware; only its presence in
-   the image is verified.
-3. Calamares with the btrfs subvolume layout has not been exercised.
-4. No hardware test has been performed (Wi-Fi, Bluetooth, audio, graphics).
-5. The live image grants the live user passwordless sudo - expected for live media,
-   not acceptable for an installed system.
+1. **No hardware boot.** Every result is QEMU TCG; boot times are emulation times and
+   no firmware, GPU, Wi-Fi, Bluetooth or audio path has run on a real machine.
+2. No KVM run, so there is no measurement of realistic boot time.
+3. The UEFI GRUB menu itself was not captured; UEFI is proven by the greeter and the
+   session, not by the menu.
+4. The splash (`spinfinity`) and the greeter (`maui`) are stock themes, not Freebuff
+   designs; the branding work of Decisions 3, 9 and 17 is not tested.
+5. Secure Boot is off in QEMU and the image is unsigned.
+6. Calamares, the btrfs/snapper layout, persistence and the Flatpak store are not in
+   this image.
+7. The live user has passwordless sudo - expected for live media, not acceptable for
+   an installed system.
 
 ## Next verification, in order
 
-1. Boot the ISO in QEMU with KVM and capture the console.
-2. Confirm Plymouth renders and that Escape shows the text boot.
-3. Confirm SDDM starts, `user`/`live` logs in, and the Freebuff Desktop session
-   reaches KWin with a terminal.
-4. Boot the same ISO in UEFI mode with Secure Boot off, then repeat on hardware.
-5. Calamares completes an install into a virtual disk, and the installed system boots
+1. Boot under KVM to measure realistic timings, then on one UEFI laptop and one BIOS
+   machine with Secure Boot off.
+2. Replace the stock splash and greeter with Freebuff identity, and re-run the same
+   boot test (it checks pixels and text, not the artwork).
+3. Capture the UEFI GRUB menu, or record that the firmware skips it.
+4. Calamares completes an install into a virtual disk, and the installed system boots
    and rolls back to a pre-update snapshot.
 
 ## Cost
@@ -149,4 +201,5 @@ Problems found by inspecting the configuration before any run:
 |---|---|
 | Debian archive, Flathub, live-build, Calamares, KWin, Qt, PipeWire | $0 |
 | GitHub public repository + Actions standard runners | $0 |
-| Code signing certificate, domain, hardware | Not required for v0.1; code signing is a later decision |
+| Codespace interactive development (120 core-hours/month, 15 GB storage) | $0 within quota |
+| Domain, code signing certificate, hardware | Not required for v0.1; code signing is a later decision |
