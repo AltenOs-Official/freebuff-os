@@ -85,26 +85,17 @@ jobs:
             build/live/freebuff-os-v0.1-amd64.hybrid.iso
             build/live/freebuff-os-v0.1-amd64.hybrid.iso.sha256
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 3
           compression-level: 0
 
-      # live-build does not write a package manifest, so derive one from the
-      # exact dpkg lines in the build log.
-      - name: Collect installed packages
-        working-directory: build/live
-        run: |
-          grep -oE "Setting up [^ ]+ \([^)]+\)" build.log \
-            | sed -E 's/^Setting up ([^ ]+) \((.*)\)$/\1 \2/' \
-            | sort -u > installed-packages.txt
-          wc -l installed-packages.txt
-
-      - name: Upload build log and installed packages
+      # live-build writes the exact image manifest as <image>-<arch>.packages.
+      - name: Upload build log and image package manifest
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: build-log
           path: |
             build/live/build.log
-            build/live/installed-packages.txt
+            build/live/live-image-*.packages
           if-no-files-found: warn
-          retention-days: 14
+          retention-days: 7

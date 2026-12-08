@@ -25,5 +25,8 @@ while [ ! -S "${XDG_RUNTIME_DIR}/freebuff" ]; do
 	kill -0 "$kwin_pid" 2>/dev/null || exit 1
 done
 
+# A stale socket left by a dead compositor would otherwise reach here.
+kill -0 "$kwin_pid" 2>/dev/null || exit 1
+
 WAYLAND_DISPLAY=freebuff foot &
 wait "$kwin_pid"
