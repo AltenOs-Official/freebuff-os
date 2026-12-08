@@ -19,6 +19,9 @@ user-setup
 locales
 keyboard-configuration
 live-tools
+# initramfs-tools compresses with zstd when zstd is present; without it the
+# build fell back to gzip and warned ten times.
+zstd
 # logind session + user bus: KWin gets its DRM seat through logind, and SDDM
 # only recommends libpam-systemd, which --apt-recommends false would drop.
 libpam-systemd

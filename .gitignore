@@ -19,6 +19,7 @@ build/live/*.files
 build/live/*.packages
 build/live/*.size
 build/live/*.log
+build/live/installed-packages.txt
 
 # Local artefacts
 *.deb

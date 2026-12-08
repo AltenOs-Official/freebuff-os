@@ -88,13 +88,23 @@ jobs:
           retention-days: 14
           compression-level: 0
 
-      - name: Upload build log and package manifest
+      # live-build does not write a package manifest, so derive one from the
+      # exact dpkg lines in the build log.
+      - name: Collect installed packages
+        working-directory: build/live
+        run: |
+          grep -oE "Setting up [^ ]+ \([^)]+\)" build.log \
+            | sed -E 's/^Setting up ([^ ]+) \((.*)\)$/\1 \2/' \
+            | sort -u > installed-packages.txt
+          wc -l installed-packages.txt
+
+      - name: Upload build log and installed packages
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: build-log
           path: |
             build/live/build.log
-            build/live/binary.packages
+            build/live/installed-packages.txt
           if-no-files-found: warn
           retention-days: 14
