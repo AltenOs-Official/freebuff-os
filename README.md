@@ -11,15 +11,15 @@ placeholder that starts KWin and one terminal.
 
 ## First build
 
-Run [#4](https://github.com/AltenOs-Official/freebuff-os/actions/runs/48085038695)
-of the `build-iso` workflow, from commit `2865dea`:
+Run [#5](https://github.com/AltenOs-Official/freebuff-os/actions/runs/48088924956)
+of the `build-iso` workflow, from commit `a1197bb`:
 
 | Field | Value |
 |---|---|
 | ISO | `freebuff-os-v0.1-amd64.hybrid.iso` |
 | Size | 482,514,944 bytes (460.1 MiB) |
-| SHA-256 | `12dec261d04ebd1ea24386484fb4764eb3d64c84a3eb2f2412dafb745ac38f88` |
-| Build step | 5 min 12 s on a standard 4-vCPU runner |
+| SHA-256 | `4f7015f69a456477635ea47f57041160ec37a42dd2eaa1224aa9f00b17b485b1` |
+| Build step | 5 min 18 s on a standard 4-vCPU runner |
 | Kernel | `6.12.121+deb13-amd64` |
 | Packages in the image | 549, from live-build's own `live-image-amd64.packages` manifest |
 

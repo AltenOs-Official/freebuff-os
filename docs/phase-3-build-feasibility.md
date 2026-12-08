@@ -35,31 +35,31 @@ The planning workspace (this cloud sandbox) was measured directly:
 
 ## First successful build
 
-Run [#4](https://github.com/AltenOs-Official/freebuff-os/actions/runs/48085038695)
-of the public repository's `build-iso` workflow, commit `2865dea`:
+Run [#5](https://github.com/AltenOs-Official/freebuff-os/actions/runs/48088924956)
+of the public repository's `build-iso` workflow, commit `a1197bb`:
 
 | Measurement | Value |
 |---|---|
 | ISO | `freebuff-os-v0.1-amd64.hybrid.iso` |
 | Size | **482,514,944 bytes** (460.1 MiB) |
-| SHA-256 | `12dec261d04ebd1ea24386484fb4764eb3d64c84a3eb2f2412dafb745ac38f88` |
-| Build step | **5 min 12 s** (14:46:39 to 14:51:51 UTC) |
-| Whole job | 7 min 18 s |
+| SHA-256 | `4f7015f69a456477635ea47f57041160ec37a42dd2eaa1224aa9f00b17b485b1` |
+| Build step | **5 min 18 s** (15:06:34 to 15:11:52 UTC) |
+| Whole job | 8 min 06 s |
 | Kernel | `6.12.121+deb13-amd64`, 12,195,776-byte `vmlinuz` |
-| Initramfs | 47,839,939 bytes, zstd-compressed |
+| Initramfs | 47,839,947 bytes, zstd-compressed |
 | Root filesystem | `filesystem.squashfs`, 404,398,080 bytes (385.7 MiB), xz, 40.7 % of 971 MB uncompressed |
 | Packages in the image | **549**, from live-build's `live-image-amd64.packages` (tab-separated name and version) |
 | Warnings | one benign: `Skipping removal of chroot_debianchroot, it is not applied` |
 
-Runs #3 and #4 produced images of the same size with the same package set but a
-different hash: run #4 adds `live-config.noautologin` to the kernel command line.
+Runs #3 to #5 share the ISO size and package set but not the hash: run #4 added
+`live-config.noautologin`, and run #5 changed the session script.
 The checksum was verified locally with `sha256sum -c` against the file produced in
 CI. The ISO was then read back with `pycdlib`:
 
 | ISO path | Contents |
 |---|---|
 | `/live/vmlinuz-6.12.121+deb13-amd64` | 12,195,776 bytes |
-| `/live/initrd.img-6.12.121+deb13-amd64` | 47,839,939 bytes |
+| `/live/initrd.img-6.12.121+deb13-amd64` | 47,839,947 bytes |
 | `/live/filesystem.squashfs` | 404,398,080 bytes |
 | `/live/filesystem.packages` | the same 549-package manifest, embedded in the image |
 | `/boot/grub/grub_eltorito` | 31,248-byte BIOS GRUB El Torito image; catalog entry is bootable (0x88) |
@@ -80,6 +80,7 @@ Plymouth renders, or that SDDM starts KWin.
 | #2 | green, 462 MB | Ten `update-initramfs` warnings: no `zstd` in the image, so initramfs fell back to gzip. |
 | #3 | green, 461 MB | `zstd` added (initramfs 47.8 MB), and a package list derived from the build log. |
 | #4 | green, 461 MB | The documented autologin could never happen: live-config's SDDM hook writes `/etc/sddm.conf` at boot, and that file outranks `sddm.conf.d`. The hook is now disabled with `live-config.noautologin`, so the image is configured to show the SDDM greeter. The derived package list was also replaced with live-build's own manifest: the derived file had 50 packages that are not in the image and was missing 130 that are; the real count is 549. |
+| #5 | green, 461 MB | The session script waited for a socket without removing one left by an earlier session; a liveness check on the new compositor cannot detect that. It now deletes the socket before starting KWin, and both the stale-socket and compositor-failure paths were exercised with stubs. |
 
 Problems found by inspecting the configuration before any run:
 
