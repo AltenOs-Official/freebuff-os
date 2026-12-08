@@ -19,6 +19,8 @@ build/live/*.files
 build/live/*.packages
 build/live/*.size
 build/live/*.log
+# Staged by auto/build from the build host's grub-common
+build/live/config/includes.binary/
 
 # Local artefacts
 *.deb

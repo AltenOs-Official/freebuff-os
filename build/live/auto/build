@@ -4,6 +4,19 @@ set -e
 
 # `noauto` is required: plain `lb build` re-executes this script (auto/build),
 # which recursed until getopt failed on the first CI run.
+# GRUB's config.cfg loads $prefix/fonts/unicode.pf2, but live-build copies the
+# GRUB modules from the build host without that font, so every boot printed
+# "error: file '/boot/grub/fonts/unicode.pf2' not found." before booting.
+# grub-common, a dependency of grub-pc-bin and grub-efi-amd64-bin, ships the
+# font; staging it as a binary include puts it in the ISO before the bootloader
+# stage, so the BIOS menu and the UEFI loader (which reads /boot/grub/grub.cfg
+# from the ISO) both find it.
+grub_font=/usr/share/grub/unicode.pf2
+if [ -f "$grub_font" ]; then
+	mkdir -p config/includes.binary/boot/grub/fonts
+	cp "$grub_font" config/includes.binary/boot/grub/fonts/unicode.pf2
+fi
+
 lb build noauto
 
 image="$(ls live-image-*.hybrid.iso 2>/dev/null | head -n 1 || true)"

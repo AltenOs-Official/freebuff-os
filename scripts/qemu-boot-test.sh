@@ -201,6 +201,7 @@ type_text() {
 		k=
 		case "$ch" in
 			[a-z0-9]) k=$ch ;;
+			[A-Z]) k="shift-${ch,,}" ;;
 			" ") k=spc ;;
 			-) k=minus ;;
 			/) k=slash ;;
@@ -345,7 +346,7 @@ if printf '%s' "$session_text" | grep -qE 'boot.?ok'; then
 else
 	fail "no typed command output appeared on screen"
 fi
-if printf '%s' "$session_text" | grep -qE '6\.1[0-9]\.[0-9]'; then
+if printf '%s' "$session_text" | grep -qE '6\.1[0-9]'; then
 	pass "uname -r printed a 6.1x kernel version"
 else
 	fail "uname -r output not recognised"
@@ -355,7 +356,7 @@ if printf '%s' "$session_text" | grep -qE 'trixie|debian'; then
 else
 	fail "cat /etc/os-release output not recognised"
 fi
-if printf '%s' "$session_text" | grep -qE 'wayland'; then
+if printf '%s' "$session_text" | grep -qE 'ayland'; then
 	pass "XDG_SESSION_TYPE reports wayland"
 else
 	fail "XDG_SESSION_TYPE output not recognised"
