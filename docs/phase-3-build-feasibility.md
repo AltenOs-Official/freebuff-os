@@ -143,7 +143,7 @@ matrix job that depends on the build job.
 | Reading the screen | `tesseract` OCR of each frame, lowercased and whitespace-collapsed |
 | Firmware | SeaBIOS for BIOS; a copy of the OVMF variables file plus `OVMF_CODE_4M.fd` for UEFI |
 | Serial | `-serial file:serial.log`, with `console=ttyS0,115200` on the kernel command line |
-| Sampling | every 3 s until the greeter is found, then every 10 s |
+| Sampling | every 3 s while the run is under 60 s, then every 10 s |
 | Budget | 780 s total per run: boot to the greeter, then login and four commands |
 
 Each run PASSes only if all of these hold: the SDDM greeter was recognised; a text-free
@@ -160,7 +160,7 @@ text in `frames.log`, and the run exits non-zero if any check failed.
 | Harness duration | 195 s | 162 s |
 | Greeter recognised | 124 s | 93 s |
 | Splash frame | `frame-016`, brightness 0.303 | `frame-014`, brightness 0.303 |
-| GRUB | menu seen, booted without a keypress | menu seen, booted without a keypress |
+| GRUB | menu seen, booted without a keypress | menu seen at 9 s, booted without a keypress |
 | Session | `freebuff_boot_ok`, `6.12.121+deb13-amd64`, Debian 13 trixie, `wayland` | same |
 
 The PASS/FAIL summaries are committed in [`docs/evidence/`](evidence/); the

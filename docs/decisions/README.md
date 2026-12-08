@@ -97,4 +97,6 @@ do not change any decision.
   command line cannot satisfy it), the splash only when a text-free frame is brighter
   than 0.02, and PASS requires zero FAIL lines - an earlier version derived the
   result from five flags and could report PASS while other checks failed. Each rule
-  was added after a run passed or failed for the wrong reason.
+  was added after a run passed or failed for the wrong reason. The splash check is a
+  brightness proxy: it proves a bright text-free frame appeared before the greeter,
+  and the kept frame (`07-splash.png`) is the `spinfinity` splash, confirmed by eye.
