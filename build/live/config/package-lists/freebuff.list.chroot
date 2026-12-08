@@ -5,7 +5,8 @@
 #
 # `--apt-recommends false` is set, so packages that Debian only recommends are
 # listed explicitly where v0.1 needs them (user-setup, locales, wpasupplicant,
-# sddm-theme-maui, libgl1-mesa-dri, fonts-dejavu-core).
+# libpam-systemd, dbus-user-session, sddm-theme-maui, libgl1-mesa-dri,
+# fonts-dejavu-core).
 #
 # The store (Flatpak) and the Calamares installer belong to v0.5/v1.0 and are
 # deliberately not in this image. Firmware is off for the QEMU proof build.
@@ -18,6 +19,10 @@ user-setup
 locales
 keyboard-configuration
 live-tools
+# logind session + user bus: KWin gets its DRM seat through logind, and SDDM
+# only recommends libpam-systemd, which --apt-recommends false would drop.
+libpam-systemd
+dbus-user-session
 
 # Networking (Decision 26)
 network-manager

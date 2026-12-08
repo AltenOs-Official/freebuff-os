@@ -19,8 +19,6 @@ build/live/*.files
 build/live/*.packages
 build/live/*.size
 build/live/*.log
-build/live/build.log
 
 # Local artefacts
 *.deb
-/tmp/

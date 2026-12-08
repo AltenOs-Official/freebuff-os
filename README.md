@@ -5,9 +5,9 @@ A Linux-based operating system with its own desktop environment, built on Debian
 **Status: planning and architecture complete; the build pipeline exists and has
 not yet produced a verified image.** Nothing in this repository claims that the
 system runs, installs or distributes. The first target is v0.1 "Proof": a
-bootable hybrid ISO with the boot theme, the display manager, a KWin session
-and a terminal, verified in QEMU. The Freebuff shell is not written yet; the
-image ships a placeholder session that starts KWin and one terminal.
+bootable hybrid ISO with Plymouth, SDDM, a KWin session and a terminal, verified
+in QEMU. The Freebuff shell is not written yet; `freebuff-session` is a
+placeholder that starts KWin and one terminal.
 
 ## What is here
 
@@ -17,7 +17,7 @@ image ships a placeholder session that starts KWin and one terminal.
 | `docs/architecture.md` | The selected stack and why each component was chosen |
 | `docs/phase-3-build-feasibility.md` | What was verified about building at $0, and what was not |
 | `build/live/` | live-build configuration for the Debian 13 hybrid ISO |
-| `build/live/config/includes.chroot/` | Files placed in the image (placeholder session, SDDM theme) |
+| `build/live/config/includes.chroot/` | Files placed in the image (placeholder session, SDDM configuration) |
 | `.github/workflows/build-iso.yml` | CI job that builds the ISO on a public repository |
 
 ## Build
@@ -25,8 +25,8 @@ image ships a placeholder session that starts KWin and one terminal.
 The ISO is built in CI, not on a Chromebook and not in the unprivileged cloud
 workspace used for planning. The build needs Debian 13's `live-build`
 (1:20250505), root, and the real trixie toolchain, so the workflow runs it in a
-privileged `debian:trixie` container. The packages Ubuntu 24.04 ships are a 2015
-fork of live-build and cannot build trixie.
+privileged `debian:trixie` container. Ubuntu 24.04 ships live-build `3.0~a57`,
+a 2015 fork with a different option set, so it is not used.
 
 To reproduce the CI build locally on any host with Docker:
 
@@ -34,14 +34,22 @@ To reproduce the CI build locally on any host with Docker:
 docker run --privileged --rm -v "$PWD:/build" -w /build/build/live debian:trixie \
   bash -c 'apt-get update && apt-get install -y --no-install-recommends \
     live-build debootstrap xorriso squashfs-tools cpio syslinux syslinux-common \
-    syslinux-utils isolinux grub-efi-amd64-bin mtools dosfstools \
+    syslinux-utils isolinux grub-efi-amd64-bin grub-pc-bin mtools dosfstools \
     && chmod +x ./auto/config ./auto/build \
+       ./config/includes.chroot/usr/local/bin/freebuff-session \
     && ./auto/config && ./auto/build'
 ```
 
 The ISO is written to `build/live/freebuff-os-v0.1-amd64.hybrid.iso`. Files
 committed through the GitHub API lose the executable bit, so `chmod +x` is
 needed after a fresh checkout.
+
+## Using the live image
+
+The live user is `user` and its password is `live`, the live-config default. The
+image is configured to log that user straight into the placeholder session
+(`Session=freebuff.desktop` in `/etc/sddm.conf.d/10-freebuff.conf`). SDDM's
+`maui` theme stands in for the Freebuff greeter, which is not built yet.
 
 ## Rules of the project
 

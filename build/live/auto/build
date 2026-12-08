@@ -2,7 +2,9 @@
 # Build the image and give the artifact a predictable name.
 set -e
 
-lb build
+# `noauto` is required: plain `lb build` re-executes this script (auto/build),
+# which recursed until getopt failed on the first CI run.
+lb build noauto
 
 image="$(ls live-image-*.hybrid.iso 2>/dev/null | head -n 1 || true)"
 if [ -z "$image" ]; then

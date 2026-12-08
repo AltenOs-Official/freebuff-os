@@ -50,7 +50,7 @@ jobs:
               DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
                 live-build debootstrap xorriso squashfs-tools cpio \
                 syslinux syslinux-common syslinux-utils isolinux \
-                grub-efi-amd64-bin mtools dosfstools
+                grub-efi-amd64-bin grub-pc-bin mtools dosfstools
               lb --version
               ./auto/config
               ./auto/build
