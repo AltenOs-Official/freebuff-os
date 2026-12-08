@@ -6,9 +6,10 @@ assumption - **can a Freebuff OS image be produced at $0 from a browser-only set
 ## Answer
 
 Yes. A public GitHub repository with a standard `ubuntu-24.04` runner builds the
-Debian 13 live image in about seven minutes, free of charge, and the resulting ISO
-is checksum-verified and structurally complete. What has **not** happened is a boot
-test: the image has never been started in QEMU or on hardware.
+Debian 13 live image in about eight minutes end to end (a 5 min 18 s build step),
+free of charge, and the resulting ISO is checksum-verified and structurally complete.
+What has **not** happened is a boot test: the image has never been started in QEMU
+or on hardware.
 
 ## Host inspected
 
@@ -70,7 +71,10 @@ CI. The ISO was then read back with `pycdlib`:
 
 This proves the media carries both firmware boot paths, a complete live payload and
 the intended kernel command line. It does **not** prove that the kernel boots, that
-Plymouth renders, or that SDDM starts KWin.
+Plymouth renders, or that SDDM starts KWin. The fail-safe GRUB entry keeps
+live-build's fixed command line and therefore omits `live-config.noautologin`;
+live-config attempts an autologin with no session there and falls back to the same
+greeter. The normal entry is the documented path.
 
 ## Corrections the first runs produced
 
@@ -145,5 +149,4 @@ Problems found by inspecting the configuration before any run:
 |---|---|
 | Debian archive, Flathub, live-build, Calamares, KWin, Qt, PipeWire | $0 |
 | GitHub public repository + Actions standard runners | $0 |
-| Codespace interactive development (120 core-hours/month, 15 GB storage) | $0 within quota |
-| Domain, code signing certificate, hardware | Not required for v0.1; code signing is a later decision |
+| Code signing certificate, domain, hardware | Not required for v0.1; code signing is a later decision |
