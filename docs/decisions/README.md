@@ -66,3 +66,16 @@ A decision marked *conditional* is confirmed, with a stated dependency.
   artifact. Without it, the same verified pipeline runs with release-bound updates.
 - **Decision 32 (APT layer):** coherent because Decision 38 chose a mutable root with
   snapshots; no `dist-upgrade` of image-owned packages is permitted.
+
+## Phase 3 implementation notes
+
+How the confirmed decisions are implemented at v0.1. These record the work; they
+do not change any decision.
+
+- **Decision 35:** GRUB for both firmware paths - `--bootloaders "grub-pc,grub-efi"`.
+- **Decision 36:** firmware (`firmware-linux`) is left out of the v0.1 proof image and
+  added when hardware testing starts; the kernel is Debian's `linux-image-amd64`.
+- **Decision 33:** the shell does not exist yet, so the image ships `freebuff-session`
+  (KWin plus one terminal) and SDDM's `maui` theme as explicit placeholders.
+- **Decisions 32/41/46:** Flatpak, Calamares, btrfs and snapper are not in v0.1; they
+  arrive with v0.5 (store, snapshots) and v1.0 (installer).
