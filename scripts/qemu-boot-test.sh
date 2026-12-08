@@ -234,6 +234,8 @@ capture() {
 }
 
 greeter=0
+grub_seen=0
+grub_forced=0
 logged_in=0
 boot_ok=0
 session_text=
@@ -252,6 +254,16 @@ while :; do
 	[ "$elapsed" -ge "$boot_deadline" ] && break
 	if capture; then
 		consecutive_failures=0
+		if printf '%s' "$cur" | grep -qE 'live system|cmd-line|utilities'; then
+			grub_seen=1
+			# The ISO is supposed to boot by itself. Only press Enter if the
+			# menu is still there well past its timeout, and record that.
+			if [ "$elapsed" -ge 20 ] && [ "$grub_forced" -eq 0 ]; then
+				note "GRUB menu still on screen at ${elapsed}s; pressing Enter"
+				sendkey ret
+				grub_forced=1
+			fi
+		fi
 		if printf '%s' "$cur" | grep -qE 'press to login|freebuff desktop|select your user'; then
 			greeter=1
 			break
@@ -273,51 +285,59 @@ if [ "$greeter" -eq 1 ]; then
 	note "greeter at ${elapsed}s"
 else
 	fail "SDDM greeter not recognised within ${boot_deadline}s"
-	note "no greeter text recognised; one blind login attempt follows"
 fi
 
 # --- phase 2: log in ---------------------------------------------------------
 
-sleep 6
-for attempt in 1 2 3; do
-	note "login attempt $attempt as user/live"
-	# The maui theme focuses the password box of the current user tile, and
-	# userModel.lastIndex is -1 until someone has logged in once. One Right
-	# press moves the selection onto the only user instead of relying on that.
-	sendkey right
-	sleep 1
-	type_text live
-	sendkey ret
-	sleep 12
-	capture "02-login-$attempt" || true
-	if ! printf '%s' "$cur" | grep -qE 'press to login|select your user|login failed'; then
-		logged_in=1
-		break
-	fi
-done
+if [ "$greeter" -eq 1 ]; then
+	sleep 6
+	for attempt in 1 2 3; do
+		note "login attempt $attempt as user/live"
+		# The maui theme focuses the password box of the current user tile, and
+		# userModel.lastIndex is -1 until someone has logged in once. One Right
+		# press moves the selection onto the only user instead of relying on that.
+		sendkey right
+		sleep 1
+		type_text live
+		sendkey ret
+		sleep 12
+		capture "02-login-$attempt" || true
+		if ! printf '%s' "$cur" | grep -qE 'press to login|select your user|login failed'; then
+			logged_in=1
+			break
+		fi
+	done
 
-if [ "$logged_in" -eq 1 ]; then
-	pass "password accepted at the greeter (screen left the login form)"
+	if [ "$logged_in" -eq 1 ]; then
+		pass "password accepted at the greeter (screen left the login form)"
+	else
+		fail "greeter still showing after three login attempts"
+	fi
 else
-	fail "greeter still showing after three login attempts"
+	note "login not attempted: the greeter was never recognised"
 fi
 
 # --- phase 3: prove the session is real -------------------------------------
 
-sleep 10
+if [ "$logged_in" -eq 1 ]; then
+	sleep 10
 
-run_command() {
-	type_text "$1"
-	sendkey ret
-	sleep 8
-	capture "$2" || true
-	session_text="$session_text $cur"
-}
+	run_command() {
+		type_text "$1"
+		sendkey ret
+		sleep 8
+		capture "$2" || true
+		session_text="$session_text $cur"
+	}
 
-run_command "echo freebuff_boot_ok" 03-boot-ok
-run_command "uname -r" 04-uname
-run_command "cat /etc/os-release" 05-os-release
-run_command 'echo $XDG_SESSION_TYPE' 06-session-type
+	run_command "echo freebuff_boot_ok" 03-boot-ok
+	run_command "uname -r" 04-uname
+	run_command "cat /etc/os-release" 05-os-release
+	run_command 'echo $XDG_SESSION_TYPE' 06-session-type
+else
+	note "session commands not attempted: login did not happen"
+	fail "session commands not attempted because login did not happen"
+fi
 
 if printf '%s' "$session_text" | grep -qE 'boot.?ok'; then
 	boot_ok=1
@@ -343,8 +363,16 @@ fi
 
 # --- report -----------------------------------------------------------------
 
+if [ "$grub_forced" -eq 1 ]; then
+	fail "GRUB menu stayed up for 20s and needed Enter (the ISO should boot by itself)"
+elif [ "$grub_seen" -eq 1 ]; then
+	pass "GRUB menu appeared and the ISO booted without a keypress"
+else
+	printf 'INFO GRUB menu was not captured before the kernel booted\n' >>"$summary"
+fi
+
 result=FAIL
-if [ "$greeter" -eq 1 ] && [ "$logged_in" -eq 1 ] && [ "$boot_ok" -eq 1 ]; then
+if [ "$greeter" -eq 1 ] && [ "$logged_in" -eq 1 ] && [ "$boot_ok" -eq 1 ] && [ "$grub_forced" -eq 0 ]; then
 	result=PASS
 fi
 {
@@ -354,6 +382,7 @@ fi
 	echo "- result: **$result**"
 	echo "- greeter seen: $greeter"
 	echo "- logged in: $logged_in"
+	echo "- GRUB menu needed Enter: $grub_forced"
 	echo "- typed command ran: $boot_ok"
 	echo "- duration: $(( $(date +%s) - start_epoch ))s"
 	echo "- frames captured: $frame_no"
