@@ -1,0 +1,68 @@
+# Decision record
+
+Canonical status of every official decision. Decisions 1-32 come from the project
+specification; 33-47 were made during Phase 2 (technical architecture).
+A decision marked *conditional* is confirmed, with a stated dependency.
+
+| # | Subject | Status |
+|---|---|---|
+| 1 | Linux foundation | Confirmed |
+| 2 | Original desktop environment | Confirmed |
+| 3 | Official Freebuff visual identity | Confirmed |
+| 4 | Complete desktop experience | Confirmed |
+| 5 | System applications | Confirmed |
+| 6 | Freebuff ecosystem integration | Confirmed as requirement |
+| 7 | English default language | Confirmed |
+| 8 | PC and virtual machine support | Confirmed |
+| 9 | Freebuff.com visual synchronisation | Confirmed |
+| 10 | Automatic theme updates | Confirmed |
+| 11 | Essential security | Confirmed |
+| 12 | Mandatory security updates and rollback | Confirmed |
+| 13 | Application installation strategy | Confirmed - store + manual + APT, via Decision 32 |
+| 14 | Chromium-based default browser | Confirmed |
+| 15 | File manager | **Confirmed - Option B**, complete |
+| 16 | Freebuff login screen | Confirmed |
+| 17 | Boot screen | **Confirmed - Option A**, animated with fallbacks |
+| 18 | Main account and guest session | Confirmed |
+| 19 | Manual Freebuff Cloud synchronisation | Confirmed, *conditional* - no file-sync API exists today |
+| 20 | Desktop and Freebuff dashboard | Confirmed |
+| 21 | Advanced widgets | Confirmed |
+| 22 | Buffy and system assistant | Confirmed as requirement |
+| 23 | Assistant taskbar access | Confirmed |
+| 24 | Essential audio | Confirmed |
+| 25 | Advanced power management | Confirmed |
+| 26 | Network management | **Confirmed - Option B**, complete |
+| 27 | Advanced display management | Confirmed |
+| 28 | Controlled customisation | Confirmed |
+| 29 | Hybrid user sessions | Confirmed |
+| 30 | Official Freebuff authentication | Confirmed, *conditional* - OIDC exists; client permission pending |
+| 31 | Hybrid local and Cloud storage | Confirmed, *conditional* - see Decision 19 |
+| 32 | Application installation options | **Confirmed - Option C**, with five policies |
+| 33 | Desktop foundation | **Confirmed - KWin 6.3 + custom Qt 6/QML shell** |
+| 34 | Linux base | **Confirmed - Debian 13 "trixie", amd64** |
+| 35 | Boot chain | **Confirmed - GRUB, BIOS and UEFI** |
+| 36 | Kernel and drivers | **Confirmed - Debian 6.12 LTS + firmware + backports** |
+| 37 | Init and services | **Confirmed - systemd 257** |
+| 38 | Filesystem and updates | **Confirmed - btrfs + snapper snapshots, mutable root** |
+| 39 | Users and sessions | **Confirmed - main user + ephemeral guest account** |
+| 40 | Audio | **Confirmed - PipeWire + WirePlumber** |
+| 41 | Packaging layout | **Confirmed - image / store (Flatpak) / gated manual** |
+| 42 | Theme synchronisation security | **Confirmed - signed token manifest, no code** |
+| 43 | Authentication model | **Confirmed - local PAM login, OIDC session linked after login** |
+| 44 | Assistant architecture | **Confirmed - deterministic, brokered, confirmation required** |
+| 45 | Recovery | **Confirmed - snapshots + rescue environment** |
+| 46 | Installer | **Confirmed - Calamares 3.3** |
+| 47 | Live media | **Confirmed - hybrid ISO via live-build, no persistence by default** |
+
+## Conditions attached to confirmed decisions
+
+- **Decision 19/31:** Freebuff Cloud is a cloud coding sandbox attached to a GitHub
+  repository, not a personal file-sync service. Manual file synchronisation is not
+  supported by any verified API and is deferred until one exists.
+- **Decision 30:** Freebuff publishes OIDC with authorization code + PKCE and client
+  registration (`@freebuff/auth`), and the official CLI/Desktop use a browser
+  device-authorisation flow. An OS client registration and permission are pending.
+- **Decision 42:** automatic theme updates require Freebuff to publish a signed theme
+  artifact. Without it, the same verified pipeline runs with release-bound updates.
+- **Decision 32 (APT layer):** coherent because Decision 38 chose a mutable root with
+  snapshots; no `dist-upgrade` of image-owned packages is permitted.

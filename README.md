@@ -1,2 +1,50 @@
-# freebuff-os
-Freebuff OS - a Debian 13 based desktop operating system. Planning, architecture and build pipeline; no image has been verified yet.
+# Freebuff OS
+
+A Linux-based operating system with its own desktop environment, built on Debian 13.
+
+**Status: planning and architecture complete; the build pipeline exists and has
+not yet produced a verified image.** Nothing in this repository claims that the
+system runs, installs or distributes. The first target is v0.1 "Proof": a
+bootable hybrid ISO with the boot theme, the display manager, a KWin session
+and a terminal, verified in QEMU. The Freebuff shell is not written yet; the
+image ships a placeholder session that starts KWin and one terminal.
+
+## What is here
+
+| Path | Contents |
+|---|---|
+| `docs/decisions/` | The canonical decision record (Decisions 1-47) with statuses |
+| `docs/architecture.md` | The selected stack and why each component was chosen |
+| `docs/phase-3-build-feasibility.md` | What was verified about building at $0, and what was not |
+| `build/live/` | live-build configuration for the Debian 13 hybrid ISO |
+| `build/live/config/includes.chroot/` | Files placed in the image (placeholder session, SDDM theme) |
+| `.github/workflows/build-iso.yml` | CI job that builds the ISO on a public repository |
+
+## Build
+
+The ISO is built in CI, not on a Chromebook and not in the unprivileged cloud
+workspace used for planning. The build needs Debian 13's `live-build`
+(1:20250505), root, and the real trixie toolchain, so the workflow runs it in a
+privileged `debian:trixie` container. The packages Ubuntu 24.04 ships are a 2015
+fork of live-build and cannot build trixie.
+
+To reproduce the CI build locally on any host with Docker:
+
+```sh
+docker run --privileged --rm -v "$PWD:/build" -w /build/build/live debian:trixie \
+  bash -c 'apt-get update && apt-get install -y --no-install-recommends \
+    live-build debootstrap xorriso squashfs-tools cpio syslinux syslinux-common \
+    syslinux-utils isolinux grub-efi-amd64-bin mtools dosfstools \
+    && chmod +x ./auto/config ./auto/build \
+    && ./auto/config && ./auto/build'
+```
+
+The ISO is written to `build/live/freebuff-os-v0.1-amd64.hybrid.iso`. Files
+committed through the GitHub API lose the executable bit, so `chmod +x` is
+needed after a fresh checkout.
+
+## Rules of the project
+
+1. No claim of functionality that has not been tested.
+2. The Freebuff name, logo and authentication are used only with written permission.
+3. Every decision is numbered and recorded; nothing is changed silently.
