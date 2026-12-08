@@ -262,7 +262,7 @@ boot_deadline=$((limit - 180))
 
 sleep 4
 capture 00-grub || note "first capture failed (screendump not ready yet)"
-if printf '%s' "$cur" | grep -qE 'live system|cmd-line|utilities'; then
+if printf '%s' "$cur" | grep -qE 'enter: boot|cmd-line|fail-safe'; then
 	grub_seen=1
 fi
 consecutive_failures=0
@@ -271,7 +271,7 @@ while :; do
 	[ "$elapsed" -ge "$boot_deadline" ] && break
 	if capture; then
 		consecutive_failures=0
-		if printf '%s' "$cur" | grep -qE 'live system|cmd-line|utilities'; then
+		if printf '%s' "$cur" | grep -qE 'enter: boot|cmd-line|fail-safe'; then
 			grub_seen=1
 			# The ISO is supposed to boot by itself. Only press Enter if the
 			# menu is still there well past its timeout, and record that.
