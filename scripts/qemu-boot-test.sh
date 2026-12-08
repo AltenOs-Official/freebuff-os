@@ -10,14 +10,14 @@
 #   frames/frame-NNN.png         one screen capture every SAMPLE_SECONDS
 #   00-grub.png ... 06-session-type.png   named key frames
 #   frames.log                   "seconds<TAB>OCR text" for every capture
-#   serial.log                   guest serial port (empty today: the image's
-#                                kernel command line has no console=)
+#   serial.log                   guest serial console (kernel and systemd warnings)
 #   qemu.log                     QEMU stderr
 #   summary.txt                  PASS/FAIL lines for the CI step summary
 #
 # The test logs in at the SDDM greeter with the live credentials user/live,
 # then types commands into the session and looks for their output on screen.
-# Exit status is 0 only if the greeter appeared and a typed command ran.
+# Exit status is 0 only if the greeter appeared, a splash was painted, and a
+# typed command ran.
 set -uo pipefail
 
 if [ "$#" -lt 3 ]; then
@@ -230,6 +230,16 @@ capture() {
 	fi
 	cur=$(ocr "$out/frames/$f.png")
 	printf '%s\t%s\n' "$(( $(date +%s) - start_epoch ))" "$cur" >>"$log"
+	# A text-free frame before the greeter is the boot splash, or a black
+	# screen. Record the brightest one so the splash can be checked.
+	if [ "$greeter" -eq 0 ] && [ -z "$cur" ]; then
+		local brightness
+		brightness=$(convert "$out/frames/$f.png" -colorspace Gray -format '%[fx:mean]' info: 2>/dev/null || true)
+		case "$brightness" in '' | *[!0-9.]*) brightness=0 ;; esac
+		if awk -v a="$brightness" -v m="$max_splash" 'BEGIN { exit !(a > m) }'; then
+			max_splash=$brightness
+		fi
+	fi
 	cur=$(printf '%s' "$cur" | tr '[:upper:]' '[:lower:]')
 	return 0
 }
@@ -237,8 +247,11 @@ capture() {
 greeter=0
 grub_seen=0
 grub_forced=0
+left_login=0
 logged_in=0
 boot_ok=0
+splash_ok=0
+max_splash=0
 session_text=
 
 # Leave room in the total budget for logging in and typing commands.
@@ -249,6 +262,9 @@ boot_deadline=$((limit - 180))
 
 sleep 4
 capture 00-grub || note "first capture failed (screendump not ready yet)"
+if printf '%s' "$cur" | grep -qE 'live system|cmd-line|utilities'; then
+	grub_seen=1
+fi
 consecutive_failures=0
 while :; do
 	elapsed=$(( $(date +%s) - start_epoch ))
@@ -304,13 +320,13 @@ if [ "$greeter" -eq 1 ]; then
 		sleep 12
 		capture "02-login-$attempt" || true
 		if ! printf '%s' "$cur" | grep -qE 'press to login|select your user|login failed'; then
-			logged_in=1
+			left_login=1
 			break
 		fi
 	done
 
-	if [ "$logged_in" -eq 1 ]; then
-		pass "password accepted at the greeter (screen left the login form)"
+	if [ "$left_login" -eq 1 ]; then
+		note "the login form disappeared after the password"
 	else
 		fail "greeter still showing after three login attempts"
 	fi
@@ -320,7 +336,7 @@ fi
 
 # --- phase 3: prove the session is real -------------------------------------
 
-if [ "$logged_in" -eq 1 ]; then
+if [ "$left_login" -eq 1 ]; then
 	sleep 10
 
 	run_command() {
@@ -342,9 +358,10 @@ fi
 
 if printf '%s' "$session_text" | grep -qE 'boot.?ok'; then
 	boot_ok=1
-	pass "a typed command ran inside the graphical session"
+	logged_in=1
+	pass "logged in as user/live: a typed command ran inside the graphical session"
 else
-	fail "no typed command output appeared on screen"
+	fail "no shell in the session: nothing typed produced output"
 fi
 if printf '%s' "$session_text" | grep -qE '6\.1[0-9]'; then
 	pass "uname -r printed a 6.1x kernel version"
@@ -361,8 +378,20 @@ if printf '%s' "$session_text" | grep -qE 'ayland'; then
 else
 	fail "XDG_SESSION_TYPE output not recognised"
 fi
+if awk -v b="${max_splash:-0}" 'BEGIN { exit !(b > 0.001) }'; then
+	splash_ok=1
+	pass "Plymouth painted a boot splash (brightest text-free frame brightness ${max_splash})"
+else
+	fail "no boot splash before the greeter: every text-free frame was black"
+fi
 
 # --- report -----------------------------------------------------------------
+
+if [ -s "$out/serial.log" ]; then
+	printf 'INFO serial console captured %s lines\n' "$(wc -l <"$out/serial.log")" >>"$summary"
+else
+	printf 'INFO serial console was empty\n' >>"$summary"
+fi
 
 if [ "$grub_forced" -eq 1 ]; then
 	fail "GRUB menu stayed up for 20s and needed Enter (the ISO should boot by itself)"
@@ -373,7 +402,7 @@ else
 fi
 
 result=FAIL
-if [ "$greeter" -eq 1 ] && [ "$logged_in" -eq 1 ] && [ "$boot_ok" -eq 1 ] && [ "$grub_forced" -eq 0 ]; then
+if [ "$greeter" -eq 1 ] && [ "$logged_in" -eq 1 ] && [ "$boot_ok" -eq 1 ] && [ "$splash_ok" -eq 1 ] && [ "$grub_forced" -eq 0 ]; then
 	result=PASS
 fi
 {
@@ -384,6 +413,7 @@ fi
 	echo "- greeter seen: $greeter"
 	echo "- logged in: $logged_in"
 	echo "- GRUB menu needed Enter: $grub_forced"
+	echo "- boot splash painted: $splash_ok"
 	echo "- typed command ran: $boot_ok"
 	echo "- duration: $(( $(date +%s) - start_epoch ))s"
 	echo "- frames captured: $frame_no"
