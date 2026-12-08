@@ -1,1 +1,164 @@
-@@WORKFLOW@@
+name: build-iso
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "build/**"
+      - "scripts/**"
+      - ".github/workflows/build-iso.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-iso
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build live ISO
+    # Free and unlimited for public repositories. live-build needs root for
+    # mount/chroot and the real trixie toolchain, so the build runs inside a
+    # privileged Debian 13 container on the runner.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      # Files created through the GitHub API arrive without the executable bit.
+      - name: Make scripts executable
+        run: |
+          chmod +x build/live/auto/config build/live/auto/build
+          chmod +x build/live/config/includes.chroot/usr/local/bin/freebuff-session
+
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h /
+
+      - name: Build in Debian 13
+        run: |
+          set -o pipefail
+          docker run --privileged --rm \
+            --volume "$PWD:/build" \
+            --workdir /build/build/live \
+            debian:trixie \
+            bash -euo pipefail -c '
+              apt-get update
+              DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+                live-build debootstrap xorriso squashfs-tools cpio \
+                syslinux syslinux-common syslinux-utils isolinux \
+                grub-efi-amd64-bin grub-pc-bin mtools dosfstools
+              lb --version
+              ./auto/config
+              ./auto/build
+            ' 2>&1 | tee build/live/build.log
+
+      - name: Report image
+        working-directory: build/live
+        run: |
+          iso=freebuff-os-v0.1-amd64.hybrid.iso
+          test -f "$iso"
+          ls -lh "$iso"
+          du -h "$iso"
+          file "$iso"
+          sha256sum "$iso" | tee "$iso.sha256"
+          size=$(du -h "$iso" | cut -f1)
+          sum=$(cut -d" " -f1 "$iso.sha256")
+          {
+            echo "### Freebuff OS v0.1 build"
+            echo ""
+            echo "| Field | Value |"
+            echo "|---|---|"
+            echo "| ISO | $iso |"
+            echo "| Size | $size |"
+            echo "| SHA-256 | $sum |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload ISO
+        uses: actions/upload-artifact@v4
+        with:
+          name: freebuff-os-v0.1-amd64
+          path: |
+            build/live/freebuff-os-v0.1-amd64.hybrid.iso
+            build/live/freebuff-os-v0.1-amd64.hybrid.iso.sha256
+          if-no-files-found: error
+          retention-days: 3
+          compression-level: 0
+
+      # live-build writes the exact image manifest as <image>-<arch>.packages.
+      - name: Upload build log and image package manifest
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log
+          path: |
+            build/live/build.log
+            build/live/live-image-*.packages
+          if-no-files-found: warn
+          retention-days: 7
+
+  # Boot the ISO that the build job just produced. Standard runners have no
+  # /dev/kvm, so QEMU runs in TCG mode; the test captures the screen, logs in at
+  # the greeter, types commands into the session and uploads the pictures.
+  boot-test:
+    name: Boot test (QEMU, ${{ matrix.firmware }})
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        firmware: [bios, uefi]
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Download ISO
+        uses: actions/download-artifact@v4
+        with:
+          name: freebuff-os-v0.1-amd64
+          path: iso
+
+      - name: Install QEMU, OCR and image tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            qemu-system-x86 ovmf socat imagemagick tesseract-ocr
+
+      - name: Verify ISO checksum
+        working-directory: iso
+        run: |
+          sha256sum -c freebuff-os-v0.1-amd64.hybrid.iso.sha256
+          ls -l
+
+      - name: Boot in QEMU
+        run: |
+          chmod +x scripts/qemu-boot-test.sh
+          scripts/qemu-boot-test.sh \
+            iso/freebuff-os-v0.1-amd64.hybrid.iso \
+            "${{ matrix.firmware }}" \
+            "evidence/${{ matrix.firmware }}"
+
+      - name: Add evidence to the job summary
+        if: always()
+        run: |
+          summary="evidence/${{ matrix.firmware }}/summary.txt"
+          if [ -f "$summary" ]; then
+            cat "$summary" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "boot test produced no summary" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Upload boot-test evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: boot-test-${{ matrix.firmware }}
+          path: evidence/${{ matrix.firmware }}
+          if-no-files-found: warn
+          retention-days: 7
+          compression-level: 0

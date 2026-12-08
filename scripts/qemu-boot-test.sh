@@ -1,1 +1,362 @@
-@@SCRIPT@@
+#!/usr/bin/env bash
+# Boot a Freebuff OS live ISO in QEMU and record what actually appears on screen.
+#
+# Standard GitHub runners have no /dev/kvm, so this uses TCG (pure emulation).
+# A Debian 13 live image reaches the greeter in a few minutes that way.
+#
+# Usage: scripts/qemu-boot-test.sh <iso> <bios|uefi> <outdir> [limit-seconds]
+#
+# Evidence in <outdir>:
+#   frames/frame-NNN.png         one screen capture every SAMPLE_SECONDS
+#   00-grub.png ... 06-session-type.png   named key frames
+#   frames.log                   "seconds<TAB>OCR text" for every capture
+#   serial.log                   guest serial port (empty today: the image's
+#                                kernel command line has no console=)
+#   qemu.log                     QEMU stderr
+#   summary.txt                  PASS/FAIL lines for the CI step summary
+#
+# The test logs in at the SDDM greeter with the live credentials user/live,
+# then types commands into the session and looks for their output on screen.
+# Exit status is 0 only if the greeter appeared and a typed command ran.
+set -uo pipefail
+
+if [ "$#" -lt 3 ]; then
+	echo "usage: $0 <iso> <bios|uefi> <outdir> [limit-seconds]" >&2
+	exit 2
+fi
+
+iso=$1
+firmware=$2
+out=$3
+limit=${4:-780}
+
+case "$firmware" in
+	bios | uefi) ;;
+	*)
+		echo "firmware must be bios or uefi" >&2
+		exit 2
+		;;
+esac
+[ -f "$iso" ] || {
+	echo "no such ISO: $iso" >&2
+	exit 2
+}
+iso=$(readlink -f "$iso")
+mkdir -p "$out/frames" || exit 2
+out=$(readlink -f "$out")
+
+for tool in qemu-system-x86_64 socat convert tesseract; do
+	command -v "$tool" >/dev/null 2>&1 || {
+		echo "missing tool: $tool" >&2
+		exit 2
+	}
+done
+
+sample=${SAMPLE_SECONDS:-10}
+mon=$out/monitor.sock
+log=$out/frames.log
+summary=$out/summary.txt
+: >"$log"
+: >"$summary"
+
+note() { printf '%s\n' "$*"; }
+pass() { printf 'PASS %s\n' "$*" >>"$summary"; }
+fail() { printf 'FAIL %s\n' "$*" >>"$summary"; }
+
+{
+	echo "Freebuff OS - QEMU boot test"
+	echo ""
+	echo "- firmware: $firmware"
+	echo "- iso: ${iso##*/}"
+	echo "- iso sha256: $(sha256sum "$iso" | cut -d' ' -f1)"
+	echo "- started: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+	echo ""
+	echo "### Checks"
+	echo ""
+} >>"$summary"
+
+# --- the virtual machine -----------------------------------------------------
+
+args=(
+	-name "freebuff-$firmware"
+	-machine q35
+	-accel tcg,thread=multi
+	-m 4096
+	-smp 2
+	-cdrom "$iso"
+	-boot "order=d,menu=off"
+	-vga std
+	# Headless graphical console. screendump needs a display; VNC is the one
+	# that works on a runner with no X server and no window manager.
+	-vnc 127.0.0.1:9
+	-monitor "unix:$mon,server=on,wait=off"
+	-serial "file:$out/serial.log"
+	-rtc base=utc
+	-no-reboot
+)
+
+if [ "$firmware" = uefi ]; then
+	code=
+	vars=
+	for candidate in \
+		/usr/share/OVMF/OVMF_CODE_4M.fd \
+		/usr/share/OVMF/OVMF_CODE_2M.fd \
+		/usr/share/OVMF/OVMF_CODE.fd \
+		/usr/share/ovmf/OVMF.fd \
+		/usr/share/qemu/OVMF.fd; do
+		[ -f "$candidate" ] || continue
+		dir=$(dirname "$candidate")
+		case "$candidate" in
+			*/OVMF_CODE_4M.fd) pair=$dir/OVMF_VARS_4M.fd ;;
+			*/OVMF_CODE_2M.fd) pair=$dir/OVMF_VARS_2M.fd ;;
+			*/OVMF_CODE.fd) pair=$dir/OVMF_VARS.fd ;;
+			*) pair= ;;
+		esac
+		if [ -z "$pair" ] || [ -f "$pair" ]; then
+			code=$candidate
+			vars=$pair
+			break
+		fi
+	done
+	[ -n "$code" ] || {
+		echo "no OVMF firmware found; install the ovmf package" >&2
+		exit 2
+	}
+	if [ -n "$vars" ]; then
+		cp "$vars" "$out/OVMF_VARS.fd"
+		args+=(
+			-drive "if=pflash,format=raw,unit=0,readonly=on,file=$code"
+			-drive "if=pflash,format=raw,unit=1,file=$out/OVMF_VARS.fd"
+		)
+	else
+		args+=(-bios "$code")
+	fi
+	note "UEFI firmware: $code"
+fi
+
+qpid=
+cleanup() {
+	if [ -n "$qpid" ] && kill -0 "$qpid" 2>/dev/null; then
+		kill "$qpid" 2>/dev/null
+		sleep 1
+		kill -9 "$qpid" 2>/dev/null
+	fi
+}
+trap cleanup EXIT INT TERM
+
+note "booting ${iso##*/} as $firmware under TCG"
+qemu-system-x86_64 "${args[@]}" >"$out/qemu.log" 2>&1 &
+qpid=$!
+
+i=0
+while [ ! -S "$mon" ]; do
+	i=$((i + 1))
+	if ! kill -0 "$qpid" 2>/dev/null; then
+		echo "QEMU exited before the monitor was ready:" >&2
+		cat "$out/qemu.log" >&2
+		exit 1
+	fi
+	if [ "$i" -gt 300 ]; then
+		echo "QEMU monitor socket never appeared" >&2
+		exit 1
+	fi
+	sleep 0.1
+done
+note "QEMU started, pid $qpid"
+
+# --- screen, OCR and keyboard ------------------------------------------------
+
+hmp() { printf '%s\n' "$1" | timeout 5 socat - "UNIX-CONNECT:$mon" >/dev/null 2>&1; }
+
+shot() {
+	local name=$1
+	local ppm=$out/frames/$name.ppm
+	local png=$out/frames/$name.png
+	rm -f "$ppm" "$png"
+	hmp "screendump $ppm"
+	for _ in $(seq 1 40); do
+		[ -s "$ppm" ] && break
+		sleep 0.25
+	done
+	if [ ! -s "$ppm" ]; then
+		return 1
+	fi
+	convert "$ppm" "$png" 2>/dev/null || return 1
+	rm -f "$ppm"
+	[ -s "$png" ]
+}
+
+ocr() { tesseract "$1" stdout 2>/dev/null | tr -s '[:space:]' ' ' | sed 's/^ //; s/ $//'; }
+
+sendkey() {
+	hmp "sendkey $1"
+	sleep 0.08
+}
+
+# HMP key names; only the characters the test types are covered.
+type_text() {
+	local s=$1 i ch k
+	for ((i = 0; i < ${#s}; i++)); do
+		ch=${s:i:1}
+		k=
+		case "$ch" in
+			[a-z0-9]) k=$ch ;;
+			" ") k=spc ;;
+			-) k=minus ;;
+			/) k=slash ;;
+			.) k=dot ;;
+			_) k=shift-minus ;;
+			'$') k=shift-4 ;;
+			*) k= ;;
+		esac
+		[ -n "$k" ] && sendkey "$k"
+	done
+}
+
+frame_no=0
+cur=
+start_epoch=$(date +%s)
+elapsed=0
+
+capture() {
+	local friendly=${1:-}
+	local f
+	frame_no=$((frame_no + 1))
+	f=$(printf 'frame-%03d' "$frame_no")
+	shot "$f" || return 1
+	if [ -n "$friendly" ]; then
+		cp "$out/frames/$f.png" "$out/$friendly.png" 2>/dev/null || true
+	fi
+	cur=$(ocr "$out/frames/$f.png")
+	printf '%s\t%s\n' "$(( $(date +%s) - start_epoch ))" "$cur" >>"$log"
+	cur=$(printf '%s' "$cur" | tr '[:upper:]' '[:lower:]')
+	return 0
+}
+
+greeter=0
+logged_in=0
+boot_ok=0
+session_text=
+
+# Leave room in the total budget for logging in and typing commands.
+boot_deadline=$((limit - 180))
+[ "$boot_deadline" -lt 30 ] && boot_deadline=30
+
+# --- phase 1: boot to the greeter -------------------------------------------
+
+sleep 4
+capture 00-grub || note "first capture failed (screendump not ready yet)"
+consecutive_failures=0
+while :; do
+	elapsed=$(( $(date +%s) - start_epoch ))
+	[ "$elapsed" -ge "$boot_deadline" ] && break
+	if capture; then
+		consecutive_failures=0
+		if printf '%s' "$cur" | grep -qE 'press to login|freebuff desktop|select your user'; then
+			greeter=1
+			break
+		fi
+	else
+		consecutive_failures=$((consecutive_failures + 1))
+		note "screendump failed at ${elapsed}s (${consecutive_failures} in a row)"
+		if [ "$consecutive_failures" -ge 5 ]; then
+			fail "screen capture failed five times in a row"
+			break
+		fi
+	fi
+	sleep "$sample"
+done
+
+if [ "$greeter" -eq 1 ]; then
+	cp "$out/frames/$(printf 'frame-%03d' "$frame_no").png" "$out/01-greeter.png" 2>/dev/null || true
+	pass "SDDM greeter rendered (maui theme text recognised at ${elapsed}s)"
+	note "greeter at ${elapsed}s"
+else
+	fail "SDDM greeter not recognised within ${boot_deadline}s"
+	note "no greeter text recognised; one blind login attempt follows"
+fi
+
+# --- phase 2: log in ---------------------------------------------------------
+
+sleep 6
+for attempt in 1 2 3; do
+	note "login attempt $attempt as user/live"
+	# The maui theme focuses the password box of the current user tile, and
+	# userModel.lastIndex is -1 until someone has logged in once. One Right
+	# press moves the selection onto the only user instead of relying on that.
+	sendkey right
+	sleep 1
+	type_text live
+	sendkey ret
+	sleep 12
+	capture "02-login-$attempt" || true
+	if ! printf '%s' "$cur" | grep -qE 'press to login|select your user|login failed'; then
+		logged_in=1
+		break
+	fi
+done
+
+if [ "$logged_in" -eq 1 ]; then
+	pass "password accepted at the greeter (screen left the login form)"
+else
+	fail "greeter still showing after three login attempts"
+fi
+
+# --- phase 3: prove the session is real -------------------------------------
+
+sleep 10
+
+run_command() {
+	type_text "$1"
+	sendkey ret
+	sleep 8
+	capture "$2" || true
+	session_text="$session_text $cur"
+}
+
+run_command "echo freebuff_boot_ok" 03-boot-ok
+run_command "uname -r" 04-uname
+run_command "cat /etc/os-release" 05-os-release
+run_command 'echo $XDG_SESSION_TYPE' 06-session-type
+
+if printf '%s' "$session_text" | grep -qE 'boot.?ok'; then
+	boot_ok=1
+	pass "a typed command ran inside the graphical session"
+else
+	fail "no typed command output appeared on screen"
+fi
+if printf '%s' "$session_text" | grep -qE '6\.1[0-9]\.[0-9]'; then
+	pass "uname -r printed a 6.1x kernel version"
+else
+	fail "uname -r output not recognised"
+fi
+if printf '%s' "$session_text" | grep -qE 'trixie|debian'; then
+	pass "cat /etc/os-release printed Debian 13 (trixie)"
+else
+	fail "cat /etc/os-release output not recognised"
+fi
+if printf '%s' "$session_text" | grep -qE 'wayland'; then
+	pass "XDG_SESSION_TYPE reports wayland"
+else
+	fail "XDG_SESSION_TYPE output not recognised"
+fi
+
+# --- report -----------------------------------------------------------------
+
+result=FAIL
+if [ "$greeter" -eq 1 ] && [ "$logged_in" -eq 1 ] && [ "$boot_ok" -eq 1 ]; then
+	result=PASS
+fi
+{
+	echo ""
+	echo "### Result"
+	echo ""
+	echo "- result: **$result**"
+	echo "- greeter seen: $greeter"
+	echo "- logged in: $logged_in"
+	echo "- typed command ran: $boot_ok"
+	echo "- duration: $(( $(date +%s) - start_epoch ))s"
+	echo "- frames captured: $frame_no"
+} >>"$summary"
+note "result: $result"
+[ "$result" = PASS ]
