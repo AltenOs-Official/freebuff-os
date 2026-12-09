@@ -8,7 +8,7 @@ assumption - **can a Freebuff OS image be produced at $0 from a browser-only set
 Yes. A public GitHub repository with a standard `ubuntu-24.04` runner builds the
 Debian 13 live image in about seven and a half minutes, free of charge, and the
 resulting ISO boots to a Wayland desktop session under both BIOS and UEFI in QEMU
-(run #13; the numbers are in [`evidence/README.md`](evidence/README.md)). Nothing in
+(run #14; the numbers are in [`evidence/README.md`](evidence/README.md)). Nothing in
 the path costs money. What has **not** happened is a boot on real hardware, and the
 QEMU runs use TCG because hosted runners have no `/dev/kvm`.
 
@@ -37,8 +37,8 @@ The planning workspace (this cloud sandbox) was measured directly:
 
 ## Current build
 
-Run [#13](https://github.com/AltenOs-Official/freebuff-os/actions/runs/48197434927)
-of the public repository's `build-iso` workflow, commit `81d6dcf`, is the current
+Run [#14](https://github.com/AltenOs-Official/freebuff-os/actions/runs/48202296751)
+of the public repository's `build-iso` workflow, commit `9885c47`, is the current
 build. Its size, hash, package count, timings and boot results are in the run
 record, [`evidence/README.md`](evidence/README.md). This page records what the runs
 taught and what is still unverified.
@@ -87,6 +87,7 @@ the boot test below does.
 | #11 | green | `plymouth.ignore-serial-consoles` and GRUB patterns that match GRUB's menu lines: both firmwares PASS with a painted splash (mean brightness 0.303) and an unforced GRUB boot. |
 | #12 | green | An audit showed the test could still report PASS with FAIL lines. `fail()` now counts failures and PASS requires zero of them; the login is proved by `uname -r` output rather than the echoed command line, os-release needs `PRETTY_NAME`/`VERSION_ID`, the splash needs a frame brighter than 0.02, and the menu is sampled every 3 s for the first minute, so UEFI's GRUB menu is now captured and passes. |
 | #13 | green | An audit of the evidence, not the image: `00-grub.png` was whatever was on screen 4 s after QEMU started, so on UEFI it held the TianoCore logo, and a failed screendump left the previous frame's OCR text in scope. Named frames are now copied by the check that matched their frame, a failed capture clears the text and frame id and retires the login attempt, and the login phase fails with its real cause instead of blaming the greeter. Both firmwares PASS, 0 failures. |
+| #14 | green on rerun | Two findings. A named frame was not part of the result: with a dangling target the run still reported PASS with 0 failures, so every copy is now a check and the GRUB frame is retried. And the BIOS job's first boot never reached the greeter - 69 text-free frames over 600 s, with a `debian login:` prompt on the serial console; the rerun passed and the cause is unknown, because the serial console does not carry the journal. |
 
 Problems found by inspecting the configuration before any run:
 
@@ -169,6 +170,10 @@ the previous frame's text in scope for the next check. Each named frame is now
 copied by the check that matched that frame, and a failed capture clears the text
 and retires the login attempt (run #13).
 
+A seventh sat in the evidence files themselves. A copy of a named frame was not a
+check, so a missing `00-grub.png` or `07-splash.png` still ended in PASS; every
+copy is now a FAIL line if it does not produce a non-empty file (run #14).
+
 ## What remains unverified
 
 1. **No hardware boot.** Every result is QEMU TCG; boot times are emulation times and
@@ -181,6 +186,8 @@ and retires the login attempt (run #13).
    this image.
 6. The live user has passwordless sudo - expected for live media, not acceptable for
    an installed system.
+7. One BIOS boot in six recent runs never started the greeter, and the journal of
+   that boot was not captured. The failure is open, not explained.
 
 ## Next verification, in order
 
@@ -197,31 +204,28 @@ Ideas for the next milestones, not decisions. None of them is tested.
 
 **Verification**
 
-1. A KVM run, then one UEFI laptop and one BIOS machine with Secure Boot off. Every
-   timing in this document is emulation.
-2. Boot a pull request, not only a push to `main`, so a change cannot reach the
+1. Boot a pull request, not only a push to `main`, so a change cannot reach the
    branch without a boot test.
-3. Keep the serial log of each release beside its summary. It is the cheapest
+2. Keep the serial log of each release beside its summary. It is the cheapest
    signal when a boot regresses.
+3. Capture the journal when the greeter misses: log in over the serial console on
+   failure and save `systemctl status sddm` and `journalctl -b`, so the run #14
+   failure can be explained.
 
 **Image**
 
-4. Freebuff splash, greeter and shell (Decisions 3, 9, 16, 17, 33). The boot test
-   matches text and pixels, so its greeter pattern must change with the design.
-5. Calamares install into a blank disk, first boot of the installed system, and a
-   rollback to a pre-update snapshot (Decisions 46, 38, 12).
-6. Firmware blobs, and a Wi-Fi, audio and suspend test on hardware (Decision 36).
-7. Guest session and a password policy for installed systems: the live user has
+4. Firmware blobs, and a Wi-Fi, audio and suspend test on hardware (Decision 36).
+5. Guest session and a password policy for installed systems: the live user has
    passwordless sudo (Decision 39).
 
 **Build and evidence**
 
-8. Reproducible image: build the same commit twice and compare the hashes. Every
-   build so far changed the image, so this has not been tested.
-9. A longer-lived evidence bundle (summary plus four frames) attached to a release,
+6. Reproducible image: build the same commit twice and compare the hashes. The
+   build time is embedded in the image, and runs #13 and #14 already differ.
+7. A longer-lived evidence bundle (summary plus four frames) attached to a release,
    since artifacts expire after 7 days and images are not committed.
-10. A size budget for the image: 496 MB now, with Flatpak, firmware and the
-    installer still to come.
+8. A size budget for the image: 496 MB now, with Flatpak, firmware and the
+   installer still to come.
 
 ## Cost
 
