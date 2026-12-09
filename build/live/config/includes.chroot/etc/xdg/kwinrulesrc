@@ -4,11 +4,11 @@
 # /usr/share/freebuff/kwinrulesrc to the user config before KWin starts, which
 # is the file KWin reads first. Keep this file identical to that one.
 [General]
-count=2
-rules=1,2
+count=3
+rules=1,2,3
 
 [1]
-Description=Freebuff shell has no title bar
+Description=Freebuff shell has no title bar (app_id)
 noborder=true
 noborderrule=2
 wmclass=freebuff-shell
@@ -16,9 +16,17 @@ wmclassmatch=1
 types=1
 
 [2]
-Description=Python-hosted Freebuff shell has no title bar
+Description=Freebuff shell has no title bar (interpreter)
 noborder=true
 noborderrule=2
 wmclass=python3
 wmclassmatch=1
+types=1
+
+[3]
+Description=Freebuff shell has no title bar (window title)
+noborder=true
+noborderrule=2
+title=Freebuff Shell
+titlematch=1
 types=1
