@@ -8,11 +8,14 @@
 #
 # Evidence in <outdir>:
 #   frames/frame-NNN.png         one screen capture every SAMPLE_SECONDS
-#   00-grub.png ... 07-splash.png   named key frames. Each copy is made from
-#                                the frame whose text passed the check it is
-#                                named after, so a name never describes a
-#                                different screen. 00-grub.png is absent when
-#                                no frame matched the GRUB menu.
+#   00-grub.png ... 07-splash.png   named key frames. 00-grub.png and
+#                                01-greeter.png come from the frame whose own
+#                                OCR text matched, 07-splash.png is the frame
+#                                the brightness check chose, and
+#                                02-after-login-N plus 03-06 are the frames
+#                                taken after each action, which can be blank.
+#                                00-grub.png is absent when no frame matched the
+#                                GRUB menu. A copy that fails is a failed check.
 #   frames.log                   "seconds<TAB>OCR text" for every capture
 #   serial.log                   guest serial console (kernel and systemd warnings)
 #   qemu.log                     QEMU stderr
@@ -234,14 +237,27 @@ cur=
 cur_frame=
 start_epoch=$(date +%s)
 elapsed=0
+greeter=0
+grub_seen=0
+grub_frame=
+grub_forced=0
+left_login=0
+logged_in=0
+boot_ok=0
+splash_ok=0
+max_splash=0
+splash_frame=
+session_text=
 
 # Copy one captured frame to its evidence name. The copy is made by the caller
 # only after that frame's own text passed the matching check, so the named
-# frames record events and not sample times.
+# frames record events and not sample times. A copy that fails is a failed
+# check: a summary that names a file must not describe a file that is missing.
 keep_frame() {
 	local frame=$1 name=$2
 	[ -n "$frame" ] || return 1
 	cp "$out/frames/$frame.png" "$out/$name.png" 2>/dev/null || return 1
+	[ -s "$out/$name.png" ]
 }
 
 capture() {
@@ -273,18 +289,6 @@ capture() {
 	return 0
 }
 
-greeter=0
-grub_seen=0
-grub_frame=
-grub_forced=0
-left_login=0
-logged_in=0
-boot_ok=0
-splash_ok=0
-max_splash=0
-splash_frame=
-session_text=
-
 # Leave room in the total budget for logging in and typing commands.
 boot_deadline=$((limit - 180))
 [ "$boot_deadline" -lt 30 ] && boot_deadline=30
@@ -292,12 +296,16 @@ boot_deadline=$((limit - 180))
 # --- phase 1: boot to the greeter -------------------------------------------
 
 # Record the GRUB screen. The frame kept as 00-grub.png is the first one whose
-# own OCR text matched the menu, whatever second that happened on.
+# own OCR text matched the menu, whatever second that happened on. A copy that
+# fails is retried on the next matching frame.
 remember_grub() {
 	grub_seen=1
 	[ -n "$grub_frame" ] && return 0
-	grub_frame=$cur_frame
-	keep_frame "$cur_frame" 00-grub || note "could not copy $cur_frame to 00-grub.png"
+	if keep_frame "$cur_frame" 00-grub; then
+		grub_frame=$cur_frame
+	else
+		note "could not keep 00-grub.png from $cur_frame; the next GRUB frame will be tried"
+	fi
 }
 
 sleep 4
@@ -326,7 +334,7 @@ while :; do
 		fi
 		if printf '%s' "$cur" | grep -qE "$greeter_re"; then
 			greeter=1
-			keep_frame "$cur_frame" 01-greeter || note "could not keep the greeter frame"
+			keep_frame "$cur_frame" 01-greeter || fail "could not keep 01-greeter.png from $cur_frame"
 			break
 		fi
 	else
@@ -375,7 +383,8 @@ if [ "$greeter" -eq 1 ]; then
 			continue
 		fi
 		login_shots=$((login_shots + 1))
-		keep_frame "$cur_frame" "02-login-$attempt" || note "could not keep the login frame"
+		keep_frame "$cur_frame" "02-after-login-$attempt" ||
+			fail "could not keep 02-after-login-$attempt.png from $cur_frame"
 		if ! printf '%s' "$cur" | grep -qE "$greeter_re|login failed"; then
 			left_login=1
 			break
@@ -403,7 +412,7 @@ if [ "$left_login" -eq 1 ]; then
 		sendkey ret
 		sleep 8
 		if capture; then
-			keep_frame "$cur_frame" "$2" || note "could not keep the $2 frame"
+			keep_frame "$cur_frame" "$2" || fail "could not keep $2.png from $cur_frame"
 		else
 			note "screendump failed after '$1'; no text recorded for this command"
 		fi
@@ -440,9 +449,12 @@ else
 	fail "XDG_SESSION_TYPE output not recognised"
 fi
 if [ -n "$splash_frame" ] && awk -v b="${max_splash:-0}" 'BEGIN { exit !(b > 0.02) }'; then
-	splash_ok=1
-	cp "$out/frames/$splash_frame.png" "$out/07-splash.png" 2>/dev/null || true
-	pass "Plymouth painted a boot splash (${splash_frame}.png, mean brightness ${max_splash})"
+	if keep_frame "$splash_frame" 07-splash; then
+		splash_ok=1
+		pass "Plymouth painted a boot splash (${splash_frame}.png, mean brightness ${max_splash})"
+	else
+		fail "could not keep 07-splash.png from $splash_frame"
+	fi
 else
 	fail "no boot splash before the greeter: no text-free frame brighter than 0.02"
 fi
@@ -457,10 +469,12 @@ fi
 
 if [ "$grub_forced" -eq 1 ]; then
 	fail "GRUB menu stayed up for a minute and needed Enter (the ISO should boot by itself)"
-elif [ "$grub_seen" -eq 1 ]; then
+elif [ "$grub_seen" -eq 0 ]; then
+	printf 'INFO GRUB menu was not captured before the kernel booted\n' >>"$summary"
+elif [ -s "$out/00-grub.png" ]; then
 	pass "GRUB menu appeared and the ISO booted without a keypress"
 else
-	printf 'INFO GRUB menu was not captured before the kernel booted\n' >>"$summary"
+	fail "GRUB menu was seen but no frame could be kept as 00-grub.png"
 fi
 
 result=FAIL
