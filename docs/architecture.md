@@ -20,8 +20,10 @@ Selected stack. Every choice is recorded in `docs/decisions/README.md`.
   never a full-screen application. v0.1 ships the first slice only: a QML surface
   hosted by PyQt6 with a top panel (product name, clock, date, Apps), a welcome card
   and a launcher with Terminal and About (Decision 54). The rest does not exist.
-- **Session:** a systemd user session starting `kwin_wayland`, the shell, and the
-  XDG desktop portals (`xdg-desktop-portal-kde`).
+- **Session (target):** a systemd user session starting `kwin_wayland`, the shell,
+  and the XDG desktop portals (`xdg-desktop-portal-kde`). v0.1 uses a POSIX `sh`
+  script, `freebuff-session`, instead: it starts KWin, waits for the shell's ready
+  file and starts `foot`. The image contains no portal package yet.
 
 ## Services
 

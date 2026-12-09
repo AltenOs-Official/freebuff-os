@@ -6,9 +6,9 @@ A Linux-based operating system with its own desktop environment, built on Debian
 CI and boots in QEMU under both BIOS and UEFI: GRUB hands over to a Debian 13
 kernel, Plymouth paints a splash, SDDM offers the **Freebuff Desktop** session,
 `user`/`live` logs in, and the KWin session starts the Freebuff shell and a `foot`
-terminal on Wayland. Every claim below is backed by a recorded boot test (run
-[#21](https://github.com/AltenOs-Official/freebuff-os/actions/runs/48410678241));
-what was not tested is listed as not tested.
+terminal on Wayland. Every claim below is either backed by a recorded boot test
+(run [#21](https://github.com/AltenOs-Official/freebuff-os/actions/runs/48410678241))
+or marked as untested.
 
 The shell is the first frontend: a QML surface hosted by PyQt6 with a top panel
 (product name, clock, date, Apps), a welcome card, and a launcher with Terminal and
@@ -29,8 +29,9 @@ The size, SHA-256, package count, timings and named frames are in the single run
 record, [`docs/evidence/`](docs/evidence/). Before the image is built, the same job
 runs `scripts/test-boot-evidence.sh`, which checks the evidence rules without QEMU.
 
-One earlier BIOS boot, in run #14, never reached the greeter. The rerun passed and
-every BIOS boot since has passed; the cause is not diagnosed.
+One earlier BIOS boot, in run #14, never reached the greeter. The rerun passed, and
+every BIOS boot since has reached the greeter; run #18's BIOS test failed only on
+its OCR reading of `wayland`. The cause of the run #14 miss is not diagnosed.
 
 Both boot tests prove: the SDDM greeter rendered with the Freebuff Desktop session
 selected; the Freebuff shell panel rendered; `user`/`live` logged in; a typed
@@ -81,6 +82,7 @@ docker run --privileged --rm -v "$PWD:/build" -w /build/build/live debian:trixie
     syslinux-utils isolinux grub-efi-amd64-bin grub-pc-bin mtools dosfstools \
     && chmod +x ./auto/config ./auto/build \
        ./config/includes.chroot/usr/local/bin/freebuff-session \
+       ./config/includes.chroot/usr/local/bin/freebuff-shell \
     && ./auto/config && ./auto/build'
 ```
 
@@ -108,10 +110,11 @@ login and a typed command all happened.
 The image is configured to start at the **SDDM greeter**, which stands in for the
 Freebuff login screen (Decision 16) until that screen exists. Log in as `user`
 with password `live` (the live-config default) and choose the **Freebuff Desktop**
-session, which starts KWin, the Freebuff shell and one terminal. The terminal opens
-above the shell. The **Apps** button opens the launcher: **Terminal** starts
-another `foot`, **About** shows the version panel. The boot test renders the shell
-but does not open the launcher, so those two actions are not tested in QEMU.
+session, which starts KWin, the Freebuff shell and one terminal. The session starts
+the terminal after the shell reports ready, so the terminal should open above it;
+the boot test proves that commands run, not the stacking. The **Apps** button opens
+a launcher with **Terminal** and **About**. That path is written but not tested:
+the boot test renders the shell and never clicks the button.
 Autologin is disabled on the kernel command line with `live-config.noautologin`: live-config's
 SDDM hook writes `/etc/sddm.conf`, which outranks the `sddm.conf.d` fragment, so
 leaving it on would silently override the greeter configuration.

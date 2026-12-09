@@ -59,11 +59,12 @@ all rendered correctly.
 
 ### The open BIOS failure from run #14
 
-Run #14's first BIOS attempt never reached the greeter: 67 captures with no text
-out of 69 over 600 s, with a `debian login:` prompt on the serial console. The job
-passed when it was rerun (that summary is committed as `run-14-bios-summary.txt`),
-and every BIOS boot since has passed, including this one (its summary is committed
-below). The failure is still open: the serial console does not carry the journal,
+Run #14's first BIOS attempt never reached the greeter: 69 captures over 600 s,
+none with readable greeter text, and a `debian login:` prompt on the serial
+console. The job passed when it was rerun (that summary is committed as
+`run-14-bios-summary.txt`), and every BIOS boot since has reached the greeter,
+including this one (its summary is committed below); run #18's BIOS test failed
+only on its OCR reading of `wayland`. The failure is still open: the serial console does not carry the journal,
 so there is no record of whether SDDM ran. The failed summary is committed as
 `run-14-bios-attempt-1-summary.txt`.
 
