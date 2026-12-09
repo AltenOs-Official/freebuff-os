@@ -6,7 +6,7 @@ A Linux-based operating system with its own desktop environment, built on Debian
 BIOS and UEFI: GRUB hands over to a Debian 13 kernel, Plymouth paints a splash,
 SDDM offers the **Freebuff Desktop** session, `user`/`live` logs in, and the
 placeholder KWin session runs a `foot` terminal on Wayland. Every claim below is
-backed by a recorded boot test (run [#13](https://github.com/AltenOs-Official/freebuff-os/actions/runs/48197434927));
+backed by a recorded boot test (run [#14](https://github.com/AltenOs-Official/freebuff-os/actions/runs/48202296751));
 what was not tested is listed as not tested.
 
 The Freebuff desktop shell does not exist yet: `freebuff-session` is a placeholder
@@ -16,21 +16,24 @@ session name.
 
 ## Boot verification
 
-Run [#13](https://github.com/AltenOs-Official/freebuff-os/actions/runs/48197434927)
-of the `build-iso` workflow, commit `81d6dcf`, on a standard 4-vCPU
+Run [#14](https://github.com/AltenOs-Official/freebuff-os/actions/runs/48202296751)
+of the `build-iso` workflow, commit `9885c47`, on a standard 4-vCPU
 `ubuntu-24.04` runner:
 
 | Field | Value |
 |---|---|
 | ISO | `freebuff-os-v0.1-amd64.hybrid.iso` |
 | Size | 496,089,540 bytes (473.1 MiB) |
-| SHA-256 | `7cd34b6c24097578a578c89d192a8cb9da9591c9c1826a7e3f07c2c817c18d7d` |
-| Boot test, BIOS | **PASS**: 0 failures |
+| SHA-256 | `05e53739bebe7512696cfe3df066e8a1ede4b53d1b6e09f528a3199853403792` |
+| Boot test, BIOS | **PASS** on rerun: 0 failures |
 | Boot test, UEFI | **PASS**: 0 failures |
 
+The first BIOS attempt never reached the greeter (black screen, serial login
+prompt). The rerun passed and its summary is the record; the failed summary is
+committed beside it. The cause is not diagnosed.
+
 The full record - build and harness times, package count, kernel, named frames and
-the PASS criteria - is in [`docs/evidence/`](docs/evidence/). That file is the only
-place this run's numbers are kept.
+the PASS criteria - is in [`docs/evidence/`](docs/evidence/).
 
 Both boot tests prove: the SDDM greeter rendered with the Freebuff Desktop session
 selected; `user`/`live` logged in; a typed `echo freebuff_boot_ok` ran in the

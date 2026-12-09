@@ -1,0 +1,29 @@
+Freebuff OS - QEMU boot test
+
+- firmware: bios
+- iso: freebuff-os-v0.1-amd64.hybrid.iso
+- iso sha256: 05e53739bebe7512696cfe3df066e8a1ede4b53d1b6e09f528a3199853403792
+- started: 2026-12-09T01:17:28Z
+
+### Checks
+
+FAIL SDDM greeter not recognised within 600s
+FAIL session commands not attempted because login did not happen
+FAIL no output from a typed command: the session never ran anything
+FAIL cat /etc/os-release output not recognised
+FAIL XDG_SESSION_TYPE output not recognised
+PASS Plymouth painted a boot splash (frame-012.png, mean brightness 0.303051)
+INFO serial console captured 3 lines
+PASS GRUB menu appeared and the ISO booted without a keypress
+
+### Result
+
+- result: **FAIL**
+- greeter seen: 0
+- logged in: 0
+- GRUB menu needed Enter: 0
+- boot splash painted: 1
+- typed command ran: 0
+- failures: 5
+- duration: 600s
+- frames captured: 69
