@@ -38,7 +38,7 @@ A decision marked *conditional* is confirmed, with a stated dependency.
 | 29 | Hybrid user sessions | Confirmed |
 | 30 | Official Freebuff authentication | Confirmed, *conditional* — OIDC exists; client permission pending |
 | 31 | Hybrid local and Cloud storage | Confirmed, *conditional* — see Decision 19 |
-| 32 | Application installation options | **Confirmed — Option C**, with five policies |
+| 32 | Application installation options | **Confirmed — Option C**, with five policies in [`architecture.md`](../architecture.md#applications); confirmed by the project owner on 9 December 2026 |
 | 33 | Desktop foundation | **Confirmed — KWin 6.3 + custom Qt 6/QML shell** |
 | 34 | Linux base | **Confirmed — Debian 13 "trixie", amd64** |
 | 35 | Boot chain | **Confirmed — GRUB, BIOS and UEFI** |
@@ -73,6 +73,11 @@ A decision marked *conditional* is confirmed, with a stated dependency.
   artifact. Without it, the same verified pipeline runs with release-bound updates.
 - **Decision 32 (APT layer):** coherent because Decision 38 chose a mutable root with
   snapshots; no `dist-upgrade` of image-owned packages is permitted.
+- **Decision 32 (owner choice):** the project owner chose Option C on 9 December 2026
+  after the three options were compared. The five policies that apply the choice are
+  recorded in [`architecture.md`](../architecture.md#applications). Of the four
+  install paths, only APT exists in v0.1; the store, Flatpak and the gated manual
+  flow are planned, not tested.
 
 ## Phase 3 implementation notes
 

@@ -15,7 +15,7 @@ Selected stack. Every choice is recorded in `docs/decisions/README.md`.
 ## Desktop
 
 - **Compositor and window manager:** KWin 6.3 (Wayland), from Debian.
-- **Shell:** ours, in Qt 6.8 / QML - panel, launcher, dashboard, widgets, notifications,
+- **Shell:** ours, in Qt 6.8 / QML — panel, launcher, dashboard, widgets, notifications,
   settings, lock and login screens. The shell is a session component on the compositor,
   never a full-screen application.
 - **Session:** a systemd user session starting `kwin_wayland`, the shell, and the
@@ -37,13 +37,42 @@ Selected stack. Every choice is recorded in `docs/decisions/README.md`.
 
 ## Applications
 
+Decision 32 is Option C: the store, compatible files, APT and Flatpak. All four are
+reached through one store front end. The project owner confirmed the option on
+9 December 2026.
+
+Three tiers, and one tool that serves them:
+
 - **Image tier:** kernel, drivers, shell, settings, store front-end, file manager,
-  terminal, Chromium - APT packages built and signed by us.
+  terminal, Chromium — APT packages built and signed by us.
 - **Store tier:** Flatpak only, curated subset of Flathub plus our own remote,
   permissions displayed, delta updates.
 - **Manual tier:** `.flatpak` directly; `.deb` and AppImage through a gated advanced
   flow with a warning, a snapshot, and no rollback promise for the application.
 - **APT:** available as an advanced capability, never in a guest session.
+
+Five policies keep the tiers from contradicting each other:
+
+1. **One owner per package.** The image owns the base system and the core
+   applications. Freebuff OS updates them; a user install never replaces an
+   image-owned package with a different version, and the gated flow refuses an
+   install that would.
+2. **The store is the default path.** Graphical applications come from the curated
+   Flatpak remote. Each application shows its permissions before install.
+3. **APT is advanced and explicit.** It stays available for packages that need
+   system integration. It runs behind a warning and takes a snapshot first. No
+   third-party repository is added without the user's explicit consent. Image
+   packages are never `dist-upgrade`d (Decision 38).
+4. **Manual files are gated, not blocked.** A `.deb` or AppImage install warns,
+   takes a snapshot, and does not promise later updates or rollback of that
+   application. A `.flatpak` file installs without the gate.
+5. **Guests install nothing.** No tier is reachable from the guest session.
+   Security updates arrive through the Freebuff OS update path, not from a user
+   install.
+
+Status: only the image tier exists in v0.1. APT is present because Debian ships
+it. The store, Flatpak, our own packages and the gated manual flow do not exist
+yet, so none of the three user tiers has been tested.
 
 ## Freebuff integration
 
@@ -66,6 +95,6 @@ Selected stack. Every choice is recorded in `docs/decisions/README.md`.
 
 ## Deliberately excluded
 
-COSMIC/Rust fork - wlroots compositor - restyled Plasma (Decision 2 forbids a renamed
-theme) - Snap at launch - image-based A/B updates (`systemd-sysupdate` is experimental) -
+COSMIC/Rust fork · wlroots compositor · restyled Plasma (Decision 2 forbids a renamed
+theme) · Snap at launch · image-based A/B updates (`systemd-sysupdate` is experimental) ·
 language-model assistant in v1 (paid API credits).
