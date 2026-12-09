@@ -2,7 +2,8 @@
 
 Canonical status of every official decision. Decisions 1–32 come from the project
 specification; 33–47 were made during Phase 2 (technical architecture); 48–53 were
-made during Phase 3 to build and verify the first bootable image.
+made during Phase 3 to build and verify the first bootable image; 54 records the
+v0.1 frontend.
 A decision marked *conditional* is confirmed, with a stated dependency.
 
 | # | Subject | Status |
@@ -60,6 +61,7 @@ A decision marked *conditional* is confirmed, with a stated dependency.
 | 51 | Serial console | **Confirmed — `console=ttyS0,115200 console=tty0`**, diagnostic only, `tty0` last so `/dev/console` stays on the screen. Quiet once the splash runs, because the screen belongs to Plymouth |
 | 52 | Boot verification | **Confirmed — every build boots the ISO under BIOS and UEFI** with `scripts/qemu-boot-test.sh` (TCG, since hosted runners have no `/dev/kvm`). It gates on greeter, painted splash, login, a typed command, an unforced GRUB boot and zero FAIL lines, and uploads screenshots, OCR log and summary |
 | 53 | Boot-test evidence integrity | **Confirmed — a named frame comes from the capture it describes, and a missing one fails the run.** `00-grub.png` and `01-greeter.png` are the frames whose own OCR text matched, `07-splash.png` is the frame the brightness check chose, and the rest are the frames taken after each action. A failed screendump clears the OCR text and the frame id, a failed greeter, login or command copy is a FAIL line, the GRUB copy is retried and the run fails if none is kept, the login phase retires an attempt it could not see, named files from an earlier run are deleted before the run starts and a path that cannot be removed stops it, each copy must produce a non-empty regular file before it is moved into place, the GRUB PASS depends on the frame kept in this run, and the GRUB pattern accepts the theme footer as OCR reads it. `scripts/test-boot-evidence.sh` checks these rules without QEMU, and CI runs it before the build |
+| 54 | v0.1 desktop shell | **Confirmed — QML hosted by PyQt6, first slice**; panel, launcher and About only, no dashboard, widgets, settings or lock screen |
 
 ## Conditions attached to confirmed decisions
 
@@ -82,16 +84,23 @@ do not change any decision.
 - **Decision 35:** GRUB for both firmware paths — `--bootloaders "grub-pc,grub-efi"`.
 - **Decision 36:** firmware (`firmware-linux`) is left out of the v0.1 proof image and
   added when hardware testing starts; the kernel is Debian's `linux-image-amd64`.
-- **Decision 33:** the shell does not exist yet, so the image ships `freebuff-session`
-  (KWin plus one terminal) and SDDM's `maui` theme as explicit placeholders.
+- **Decision 33/54:** v0.1 ships the first shell slice: `freebuff-shell` (PyQt6)
+  loads `main.qml`, a QML panel with the product name, clock, date and Apps button,
+  a welcome card, and a launcher with Terminal and About. The session starts KWin,
+  waits for the shell ready file, then starts `foot` above it. The dashboard,
+  widgets, notifications, settings, lock and login screens do not exist, and SDDM's
+  `maui` theme is still the placeholder login screen. The shell window keeps a KWin
+  title bar: rules in the user config and `/etc/xdg`, matched by app_id, interpreter
+  name and window title, did not remove it in runs #18 to #21, and the cause is not
+  diagnosed.
 - **Decisions 32/41/46:** Flatpak, Calamares, btrfs and snapper are not in v0.1; they
   arrive with v0.5 (store, snapshots) and v1.0 (installer). Of the four install paths
   in Decision 32, only APT exists, because Debian ships it; the store, our own
   packages and the gated manual flow are planned, not tested.
 - **Decisions 3, 9, 16, 17:** the boot splash and the greeter are stock (`spinfinity`,
-  `maui`), and the session is a placeholder that starts KWin and `foot`. The Freebuff
-  identity, the login screen and the desktop shell are not implemented; the boot test
-  proves that the mechanisms work, not that they are branded.
+  `maui`), and the session starts KWin, the first shell slice and `foot`. The
+  Freebuff identity, the login screen and the full shell are not implemented; the
+  boot test proves that the mechanisms work, not that they are branded.
 - **Decision 35:** the GRUB menu boots the ISO on both firmware paths without a
   keypress (5 s timeout), and the serial console makes a failed boot diagnosable
   without a screen.
