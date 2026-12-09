@@ -4,51 +4,48 @@ The single record of the current Freebuff OS image and its boot test. A new run
 replaces this file; what each run taught stays in
 [`../phase-3-build-feasibility.md`](../phase-3-build-feasibility.md).
 
-## Run #14
+## Run #16
 
-Workflow run [#14](https://github.com/AltenOs-Official/freebuff-os/actions/runs/48202296751),
-commit `9885c47`, 9 December 2026.
+Workflow run [#16](https://github.com/AltenOs-Official/freebuff-os/actions/runs/48210498587),
+commit `cebeac5`, 9 December 2026.
 
-| Field | BIOS (rerun) | UEFI |
+| Field | BIOS | UEFI |
 |---|---|---|
 | Result | **PASS**, 0 failures | **PASS**, 0 failures |
-| Job duration | 221 s | 193 s |
-| Harness duration | 195 s | 160 s |
-| Greeter recognised | 124 s | 91 s |
-| Splash frame | `frame-008`, mean brightness 0.303023 | `frame-008`, mean brightness 0.303051 |
-| GRUB frame kept | `frame-001` (9 s) | `frame-002` (8 s) |
+| Job duration | 241 s | 207 s |
+| Harness duration | 194 s | 173 s |
+| Greeter recognised | 123 s | 103 s |
+| Splash frame | `frame-015`, mean brightness 0.303051 | `frame-012`, mean brightness 0.30305 |
+| GRUB frame kept | `frame-001` (11 s) | `frame-003` (16 s) |
 | GRUB needed a keypress | no | no |
-| Frames captured | 28 | 26 |
+| Frames captured | 27 | 26 |
 | Serial console | 3 lines | 5 lines |
 
 | Image | Value |
 |---|---|
 | File | `freebuff-os-v0.1-amd64.hybrid.iso` |
 | Size | 496,089,540 bytes (473.1 MiB) |
-| SHA-256 | `05e53739bebe7512696cfe3df066e8a1ede4b53d1b6e09f528a3199853403792` |
+| SHA-256 | `608a9fa69929e73c77dacbe40ba393a410fe9924866cd48987efca1964be1b69` |
 | Packages | 549 |
 | Kernel | `6.12.121+deb13-amd64` |
-| Build job | 7 min 36 s (01:09:02 to 01:16:38 UTC) |
+| Build job | 6 min 47 s (02:07:35 to 02:14:22 UTC) |
 
 Both boot tests name that hash, so both firmwares booted the image above.
 
-### The first BIOS attempt failed
+### The open BIOS failure from run #14
 
-The BIOS job's first attempt never reached the greeter: 69 captures over 600 s
-were text-free after the splash, and the serial console printed a `debian login:`
-prompt, so the system was up but no greeter drew. The job failed with 5 FAIL
-lines; its exact summary is committed as `run-14-bios-attempt-1-summary.txt`.
-
-The job was rerun without any change, and the rerun passed (the figures above).
-The cause is not diagnosed: the serial console does not carry the journal, so
-there is no record of whether SDDM ran. One failed BIOS boot in the last six is
-treated as an open intermittent defect, not as noise.
+Run #14's first BIOS attempt never reached the greeter: 67 captures with no text
+out of 69 over 600 s, with a `debian login:` prompt on the serial console. The
+rerun passed, and this run's BIOS boot passed again. The failure is still open:
+the serial console does not carry the journal, so there is no record of whether
+SDDM ran. Its exact summary is committed as `run-14-bios-attempt-1-summary.txt`.
 
 ### Reproducibility
 
-Runs #13 and #14 had the same 549-package manifest and the same size but
-different hashes. The GRUB menu embeds the build time (`Built: 2026-12-09
-01:11:15 UTC` on this image), which differs per build. The image is not
+Runs #14, #15 and #16 had the same 549-package manifest and the same size,
+496,089,540 bytes, but three different hashes (`05e53739`, `f1a6cdb6`, `608a9fa6`
+- prefixes). The GRUB menu embeds the build time (`Built: 2026-12-09 01:53:52
+UTC` on the run #15 image), which differs per build. The image is not
 byte-reproducible; whether the timestamp is the only difference is not tested, and
 nothing here depends on it. Each summary names the hash that its own machine
 booted.
@@ -70,11 +67,11 @@ check fails.
 
 | File | What it shows |
 |---|---|
-| `00-grub.png` | The frame whose own OCR text matched the GRUB menu: `frame-001` on BIOS (9 s) and `frame-002` on UEFI (8 s). Both show the Debian swirl, "Debian GNU/Linux 13 (trixie) amd64", the build time, the entries, the countdown, and `enter: boot, 'e': options, 'c': cmd-line`. The file is absent when no frame matched; the summary then carries an INFO line. |
-| `07-splash.png` | The brightest text-free frame before the greeter: the `spinfinity` splash, `frame-008` on both. |
-| `01-greeter.png` | The frame that matched the greeter text: session "Freebuff Desktop", tile "DEBIAN LIVE USER", prompt "Select your user and enter password". |
-| `02-after-login-1.png` | The frame 12 s after the password. On this run it is black (282 bytes): the screen sits between the greeter and the session. The name says when the frame was taken, not what it shows; the frames below carry the session proof. |
-| `03-boot-ok.png`, `04-uname.png`, `05-os-release.png`, `06-session-type.png` | The terminal after each typed command. `05` shows the chain `freebuff_boot_ok`, `6.12.121+deb13-amd64`, `PRETTY_NAME="Debian GNU/Linux 13 (trixie)"`, `BUILD_ID=20261209T011115Z`. |
+| `00-grub.png` | The frame whose own OCR text matched the GRUB menu: `frame-001` on BIOS (11 s) and `frame-003` on UEFI (16 s). Both show the Debian swirl, "Debian GNU/Linux 13 (trixie) amd64", the countdown and `enter: boot, 'e': options, 'c': cmd-line`. No other file is used. The file is absent when no frame matched; the summary then carries an INFO line. |
+| `07-splash.png` | The brightest text-free frame before the greeter: the `spinfinity` splash, `frame-015` on BIOS (an identical `frame-018`) and `frame-012` on UEFI. |
+| `01-greeter.png` | The frame that matched the greeter text: session "Freebuff Desktop", tile "DEBIAN LIVE USER", prompt "Select your user and enter password". `frame-022` on BIOS, `frame-021` on UEFI. |
+| `02-after-login-1.png` | The frame 12 s after the password. On this run it is black (282 bytes) on both firmwares: the screen sits between the greeter and the session. The name says when the frame was taken, not what it shows; the frames below carry the session proof. |
+| `03-boot-ok.png`, `04-uname.png`, `05-os-release.png`, `06-session-type.png` | The terminal after each typed command. `05` shows the chain `freebuff_boot_ok`, `6.12.121+deb13-amd64`, `PRETTY_NAME="Debian GNU/Linux 13 (trixie)"`. |
 | `frames/frame-NNN.png` | Every capture; `frames.log` holds `seconds<TAB>OCR text` for each. |
 
 ## Test integrity
@@ -83,9 +80,17 @@ check fails.
   `01-greeter.png` are the frames whose own text matched, `07-splash.png` is the
   frame the brightness check chose, and the rest are the frames taken after each
   action (Decision 53).
+- Named files from an earlier run are deleted before QEMU starts, and each copy
+  lands through `.NAME.png.tmp`, which must be a non-empty regular file before it
+  is moved into place. A stale, dangling or wrong-type target cannot satisfy a
+  check: with a directory in place of `00-grub.png` the run fails, where an
+  existence test passed it (run #16).
 - A copy that fails is a FAIL line; the GRUB copy is retried on the next matching
-  frame, and the run fails if no copy is kept. Before this rule, a dangling target
+  frame, and the run fails if none is kept. Before this rule, a dangling target
   still produced PASS with 0 failures (run #14).
+- The GRUB pattern accepts the theme footer as tesseract reads it
+  (`c: cmd-line` can become `omd-1ine`). Run #15 reported a real UEFI menu as "not
+  captured" because of that reading; the menu frame was on screen at 13 s.
 - A failed screendump clears the OCR text and the frame id, and the login phase
   retires that attempt instead of judging a missing frame (run #13).
 - PASS requires zero FAIL lines (run #12).
@@ -96,9 +101,9 @@ check fails.
 
 ## What is committed here
 
-`run-14-bios-summary.txt`, `run-14-uefi-summary.txt` and
-`run-14-bios-attempt-1-summary.txt` are the exact `summary.txt` files from the
-artifacts.
+`run-16-bios-summary.txt` and `run-16-uefi-summary.txt` are the exact
+`summary.txt` files from this run's artifacts. `run-14-bios-attempt-1-summary.txt`
+is kept because it is the evidence for the open BIOS failure above.
 
 The screenshots are not committed: the artifacts hold about 2.6 MB of PNGs and are
 the right home for images a rerun regenerates. Each run uploads `boot-test-bios`
@@ -115,5 +120,8 @@ and `boot-test-uefi` with `summary.txt`, `frames.log`, `serial.log`, `qemu.log`,
   carries the Debian logo; none of it is a Freebuff design.
 - The desktop is the placeholder: KWin plus one `foot` window, with no shell, panel,
   wallpaper or installer.
+- The GRUB menu can fall between samples or be misread: the run then writes no
+  `00-grub.png` and an INFO line, so the menu is not claimed. Run #15 shows that
+  case.
 - One BIOS boot did not start the greeter (above), and the journal of that boot was
   not captured, so its cause is unknown.
