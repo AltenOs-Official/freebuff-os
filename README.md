@@ -6,7 +6,7 @@ A Linux-based operating system with its own desktop environment, built on Debian
 BIOS and UEFI: GRUB hands over to a Debian 13 kernel, Plymouth paints a splash,
 SDDM offers the **Freebuff Desktop** session, `user`/`live` logs in, and the
 placeholder KWin session runs a `foot` terminal on Wayland. Every claim below is
-backed by a recorded boot test (run [#12](https://github.com/AltenOs-Official/freebuff-os/actions/runs/48159800264));
+backed by a recorded boot test (run [#13](https://github.com/AltenOs-Official/freebuff-os/actions/runs/48197434927));
 what was not tested is listed as not tested.
 
 The Freebuff desktop shell does not exist yet: `freebuff-session` is a placeholder
@@ -16,20 +16,21 @@ session name.
 
 ## Boot verification
 
-Run [#12](https://github.com/AltenOs-Official/freebuff-os/actions/runs/48159800264)
-of the `build-iso` workflow, commit `8f0269d`, on a standard 4-vCPU
+Run [#13](https://github.com/AltenOs-Official/freebuff-os/actions/runs/48197434927)
+of the `build-iso` workflow, commit `81d6dcf`, on a standard 4-vCPU
 `ubuntu-24.04` runner:
 
 | Field | Value |
 |---|---|
 | ISO | `freebuff-os-v0.1-amd64.hybrid.iso` |
 | Size | 496,089,540 bytes (473.1 MiB) |
-| SHA-256 | `e3c9266ef5a52887fa13b3e0779e0201fc69e971df5cb036d1482a31233665fa` |
-| Build job | 8 min 16 s (20:58:16 to 21:06:32 UTC) |
-| Packages in the image | 549, from live-build's own `live-image-amd64.packages` manifest |
-| Kernel | `6.12.121+deb13-amd64` |
-| Boot test, BIOS | **PASS**: job 220 s, harness 195 s, 0 failures |
-| Boot test, UEFI | **PASS**: job 219 s, harness 162 s, 0 failures |
+| SHA-256 | `7cd34b6c24097578a578c89d192a8cb9da9591c9c1826a7e3f07c2c817c18d7d` |
+| Boot test, BIOS | **PASS**: 0 failures |
+| Boot test, UEFI | **PASS**: 0 failures |
+
+The full record - build and harness times, package count, kernel, named frames and
+the PASS criteria - is in [`docs/evidence/`](docs/evidence/). That file is the only
+place this run's numbers are kept.
 
 Both boot tests prove: the SDDM greeter rendered with the Freebuff Desktop session
 selected; `user`/`live` logged in; a typed `echo freebuff_boot_ok` ran in the
@@ -52,10 +53,10 @@ that touches `build/**`, `scripts/**` or the workflow.
 
 | Path | Contents |
 |---|---|
-| `docs/decisions/` | The canonical decision record (Decisions 1-52) with statuses |
+| `docs/decisions/` | The canonical decision record (Decisions 1-53) with statuses |
 | `docs/architecture.md` | The selected stack and why each component was chosen |
 | `docs/phase-3-build-feasibility.md` | What was measured, what was fixed, and what is still unverified |
-| `docs/evidence/` | Boot-test summaries and evidence notes from run #12 |
+| `docs/evidence/` | Run record, PASS criteria and boot-test summaries for the current run |
 | `build/live/` | live-build configuration for the Debian 13 hybrid ISO |
 | `build/live/config/includes.chroot/` | Files placed in the image (placeholder session, SDDM configuration) |
 | `scripts/qemu-boot-test.sh` | Boots an ISO in QEMU and proves the greeter, login and session on screen |
