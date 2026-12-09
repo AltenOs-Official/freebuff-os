@@ -2,24 +2,28 @@
 
 A Linux-based operating system with its own desktop environment, built on Debian 13.
 
-**Status: v0.1 "Proof" boots.** The ISO builds in CI and boots in QEMU under both
-BIOS and UEFI: GRUB hands over to a Debian 13 kernel, Plymouth paints a splash,
-SDDM offers the **Freebuff Desktop** session, `user`/`live` logs in, and the
-placeholder KWin session runs a `foot` terminal on Wayland. Every claim below is
-backed by a recorded boot test (run [#17](https://github.com/AltenOs-Official/freebuff-os/actions/runs/48215166596));
+**Status: v0.1 "Proof" boots with the first Freebuff shell.** The ISO builds in
+CI and boots in QEMU under both BIOS and UEFI: GRUB hands over to a Debian 13
+kernel, Plymouth paints a splash, SDDM offers the **Freebuff Desktop** session,
+`user`/`live` logs in, and the KWin session starts the Freebuff shell and a `foot`
+terminal on Wayland. Every claim below is backed by a recorded boot test (run
+[#21](https://github.com/AltenOs-Official/freebuff-os/actions/runs/48410678241));
 what was not tested is listed as not tested.
 
-The Freebuff desktop shell does not exist yet: `freebuff-session` is a placeholder
-that starts KWin plus one terminal, the greeter is SDDM's stock `maui` theme and
-the splash is Plymouth's stock `spinfinity`. Nothing is Freebuff-branded beyond the
-session name.
+The shell is the first frontend: a QML surface hosted by PyQt6 with a top panel
+(product name, clock, date, Apps), a welcome card, and a launcher with Terminal and
+About. It is not the full desktop: dashboard, widgets, notifications, settings,
+lock and login screens do not exist. The greeter is still SDDM's stock `maui`
+theme, the splash is Plymouth's stock `spinfinity`, and the shell window keeps a
+KWin title bar (open defect, see [`docs/evidence/`](docs/evidence/)).
 
 ## Boot verification
 
-Run [#17](https://github.com/AltenOs-Official/freebuff-os/actions/runs/48215166596)
-of the `build-iso` workflow, commit `837b8fe`, on a standard 4-vCPU
+Run [#21](https://github.com/AltenOs-Official/freebuff-os/actions/runs/48410678241)
+of the `build-iso` workflow, commit `9c6fcb6`, on a standard 4-vCPU
 `ubuntu-24.04` runner, built and booted the image. Both boot tests passed with zero
-failures.
+failures. The image is 508,628,992 bytes (485.1 MiB), 564 packages, SHA-256
+`96cbd64a08f54109a4b1a9efc48eb6e16c6888161487281837e31be464d9173f`.
 
 The size, SHA-256, package count, timings and named frames are in the single run
 record, [`docs/evidence/`](docs/evidence/). Before the image is built, the same job
@@ -29,12 +33,13 @@ One earlier BIOS boot, in run #14, never reached the greeter. The rerun passed a
 every BIOS boot since has passed; the cause is not diagnosed.
 
 Both boot tests prove: the SDDM greeter rendered with the Freebuff Desktop session
-selected; `user`/`live` logged in; a typed `echo freebuff_boot_ok` ran in the
-session; `uname -r` printed `6.12.121+deb13-amd64`; `/etc/os-release` printed
-Debian 13 "trixie"; `echo $XDG_SESSION_TYPE` printed `wayland`; a bright, text-free
-frame appeared before the greeter (the check measures brightness; the kept frame is
-Plymouth's `spinfinity` splash); and the GRUB menu appeared and booted the ISO
-without a keypress. Both firmwares captured the menu on this run.
+selected; the Freebuff shell panel rendered; `user`/`live` logged in; a typed
+`echo freebuff_boot_ok` ran in the session; `uname -r` printed
+`6.12.121+deb13-amd64`; `/etc/os-release` printed Debian 13 "trixie";
+`echo $XDG_SESSION_TYPE` printed `wayland`; a bright, text-free frame appeared
+before the greeter (the check measures brightness; the kept frame is Plymouth's
+`spinfinity` splash); and the GRUB menu appeared and booted the ISO without a
+keypress. Both firmwares captured the menu on this run.
 
 The test drives QEMU with TCG, because hosted runners have no `/dev/kvm`: those are
 emulation times, not hardware times. Nothing was tested on real hardware.
@@ -49,12 +54,12 @@ that touches `build/**`, `scripts/**` or the workflow.
 
 | Path | Contents |
 |---|---|
-| `docs/decisions/` | The canonical decision record (Decisions 1-53) with statuses |
+| `docs/decisions/` | The canonical decision record (Decisions 1-54) with statuses |
 | `docs/architecture.md` | The selected stack and why each component was chosen |
 | `docs/phase-3-build-feasibility.md` | What was measured, what was fixed, and what is still unverified |
 | `docs/evidence/` | Run record, PASS criteria and boot-test summaries for the current run |
 | `build/live/` | live-build configuration for the Debian 13 hybrid ISO |
-| `build/live/config/includes.chroot/` | Files placed in the image (placeholder session, SDDM configuration) |
+| `build/live/config/includes.chroot/` | Files placed in the image: the shell (`freebuff-shell`, `main.qml`), the session script, the KWin rule, SDDM configuration |
 | `scripts/qemu-boot-test.sh` | Boots an ISO in QEMU and proves the greeter, login and session on screen |
 | `scripts/test-boot-evidence.sh` | Checks the evidence rules of the boot test without QEMU |
 | `.github/workflows/build-iso.yml` | CI: build the ISO, then boot it under BIOS and UEFI |
@@ -103,8 +108,11 @@ login and a typed command all happened.
 The image is configured to start at the **SDDM greeter**, which stands in for the
 Freebuff login screen (Decision 16) until that screen exists. Log in as `user`
 with password `live` (the live-config default) and choose the **Freebuff Desktop**
-session, which is the placeholder that starts KWin and one terminal. Autologin is
-disabled on the kernel command line with `live-config.noautologin`: live-config's
+session, which starts KWin, the Freebuff shell and one terminal. The terminal opens
+above the shell. The **Apps** button opens the launcher: **Terminal** starts
+another `foot`, **About** shows the version panel. The boot test renders the shell
+but does not open the launcher, so those two actions are not tested in QEMU.
+Autologin is disabled on the kernel command line with `live-config.noautologin`: live-config's
 SDDM hook writes `/etc/sddm.conf`, which outranks the `sddm.conf.d` fragment, so
 leaving it on would silently override the greeter configuration.
 
