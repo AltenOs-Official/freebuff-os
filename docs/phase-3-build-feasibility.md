@@ -6,9 +6,10 @@ assumption - **can a Freebuff OS image be produced at $0 from a browser-only set
 ## Answer
 
 Yes. A public GitHub repository with a standard `ubuntu-24.04` runner builds the
-Debian 13 live image in about seven minutes, free of charge, and the resulting ISO
-boots to a Wayland desktop session under both BIOS and UEFI in QEMU (run #16; the
-numbers are in [`evidence/README.md`](evidence/README.md)). Nothing in
+Debian 13 live image in about nine minutes including its evidence test, free of
+charge, and the resulting ISO boots to a Wayland desktop session under both BIOS
+and UEFI in QEMU (run #17; the numbers are in
+[`evidence/README.md`](evidence/README.md)). Nothing in
 the path costs money. What has **not** happened is a boot on real hardware, and the
 QEMU runs use TCG because hosted runners have no `/dev/kvm`.
 
@@ -37,8 +38,8 @@ The planning workspace (this cloud sandbox) was measured directly:
 
 ## Current build
 
-Run [#16](https://github.com/AltenOs-Official/freebuff-os/actions/runs/48210498587)
-of the public repository's `build-iso` workflow, commit `cebeac5`, is the current
+Run [#17](https://github.com/AltenOs-Official/freebuff-os/actions/runs/48215166596)
+of the public repository's `build-iso` workflow, commit `837b8fe`, is the current
 build. Its size, hash, package count, timings and boot results are in the run
 record, [`evidence/README.md`](evidence/README.md). This page records what the runs
 taught and what is still unverified.
@@ -90,6 +91,7 @@ the boot test below does.
 | #14 | green on rerun | Two findings. A named frame was not part of the result: with a dangling target the run still reported PASS with 0 failures, so every copy is now a check and the GRUB frame is retried. And the BIOS job's first boot never reached the greeter - 67 captures with no text out of 69 over 600 s, with a `debian login:` prompt on the serial console; the rerun passed and the cause is unknown, because the serial console does not carry the journal. |
 | #15 | green | An audit found the last false pass: a read-only `00-grub.png` left by an earlier run made the copy fail, but the final existence test was satisfied by that old file, so the run passed with a picture from a different boot. Named files are now deleted before QEMU starts, each copy must produce a non-empty regular file through a temporary name, and the GRUB PASS depends on the frame kept in this run. The UEFI job also showed a real GRUB menu that the test called "not captured": tesseract read the theme footer `c: cmd-line` as `omd-1ine`, so no frame matched. |
 | #16 | green | The GRUB pattern now accepts that mangled footer, so 00-grub.png is the UEFI menu frame (16 s) rather than absent. Both firmwares PASS, 0 failures; a directory in place of `00-grub.png` fails the run where it used to pass. |
+| #17 | green | The evidence rules themselves were tested only in a scratch directory. `scripts/test-boot-evidence.sh` is now committed and runs in CI before the build (step success in this run); it covers six cases in about 80 s. The harness also stops with exit 2 when a named file from an earlier run cannot be removed. Both firmwares PASS with 0 failures; `00-grub.png` is `frame-001` (BIOS, 5 s) and `frame-003` (UEFI, 17 s). |
 
 Problems found by inspecting the configuration before any run:
 
@@ -131,7 +133,8 @@ Problems found by inspecting the configuration before any run:
 
 [`scripts/qemu-boot-test.sh`](../scripts/qemu-boot-test.sh) boots an ISO and records
 what actually appears on screen. CI runs it twice per build, once per firmware, in a
-matrix job that depends on the build job.
+matrix job that depends on the build job. [`scripts/test-boot-evidence.sh`](../scripts/test-boot-evidence.sh)
+checks its evidence rules without QEMU, before the build.
 
 | Property | Value |
 |---|---|
@@ -186,6 +189,12 @@ A ninth sat in the GRUB pattern: tesseract read the theme footer as `omd-1ine`,
 so a real UEFI menu was reported as not captured and no `00-grub.png` was written.
 The pattern now accepts that reading, and run #16 keeps the UEFI menu frame (16 s).
 
+A tenth was that the evidence rules were tested by hand only. They are now a
+committed test, `scripts/test-boot-evidence.sh`, which feeds the harness a
+scripted screen through stub QEMU, screendump, convert and tesseract and checks
+six cases in about 80 s. CI runs it before the build (run #17), so a change to the
+copy rule or the GRUB pattern is caught before an image exists.
+
 ## What remains unverified
 
 1. **No hardware boot.** Every result is QEMU TCG; boot times are emulation times and
@@ -233,7 +242,7 @@ Ideas for the next milestones, not decisions. None of them is tested.
 **Build and evidence**
 
 6. Reproducible image: build the same commit twice and compare the hashes. The
-   build time is embedded in the image, and runs #14, #15 and #16 already differ.
+   build time is embedded in the image, and runs #14 to #17 already differ.
 7. A longer-lived evidence bundle (summary plus four frames) attached to a release,
    since artifacts expire after 7 days and images are not committed.
 8. A size budget for the image: 496 MB now, with Flatpak, firmware and the
