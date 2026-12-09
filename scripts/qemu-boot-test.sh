@@ -85,7 +85,9 @@ fail() {
 }
 
 # Patterns that identify a screen, kept in one place because each is used twice.
-grub_re='enter: boot|cmd-line|fail-safe'
+# The GRUB pattern also accepts the theme footer as tesseract sometimes reads it
+# ('c: cmd-line' becomes 'omd-1ine'), so a real menu is not reported as missing.
+grub_re='enter: boot|cmd-?1ine|omd[- ]?[1l]ine|fail-safe'
 greeter_re='press to login|freebuff desktop|select your user'
 
 {
