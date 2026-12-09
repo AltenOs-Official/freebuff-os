@@ -17,7 +17,9 @@ Selected stack. Every choice is recorded in `docs/decisions/README.md`.
 - **Compositor and window manager:** KWin 6.3 (Wayland), from Debian.
 - **Shell:** ours, in Qt 6.8 / QML — panel, launcher, dashboard, widgets, notifications,
   settings, lock and login screens. The shell is a session component on the compositor,
-  never a full-screen application.
+  never a full-screen application. v0.1 ships the first slice only: a QML surface
+  hosted by PyQt6 with a top panel (product name, clock, date, Apps), a welcome card
+  and a launcher with Terminal and About (Decision 54). The rest does not exist.
 - **Session:** a systemd user session starting `kwin_wayland`, the shell, and the
   XDG desktop portals (`xdg-desktop-portal-kde`).
 
@@ -74,7 +76,7 @@ Five rules for the build keep the tiers from contradicting each other:
    install.
 
 Status: the image tier is the only one in v0.1, and the boot test exercises it
-(run #17). APT is present because Debian ships it. The store, Flatpak, our own
+(run #21). APT is present because Debian ships it. The store, Flatpak, our own
 packages and the gated manual flow do not exist yet, so the store and manual
 tiers are untested.
 
