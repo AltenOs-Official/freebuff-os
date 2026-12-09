@@ -45,8 +45,9 @@ cannot be removed. Its rules are quoted under "Test integrity" below.
 
 Run #14's first BIOS attempt never reached the greeter: 67 captures with no text
 out of 69 over 600 s, with a `debian login:` prompt on the serial console. The job
-passed when it was rerun, and every BIOS boot since has passed, including this one
-(its summary is committed below). The failure is still open: the serial console
+passed when it was rerun (that summary is committed as `run-14-bios-summary.txt`),
+and every BIOS boot since has passed, including this one (its summary is committed
+below). The failure is still open: the serial console
 does not carry the journal, so there is no record of whether SDDM ran. The failed
 summary is committed as `run-14-bios-attempt-1-summary.txt`.
 
@@ -114,7 +115,8 @@ the build.
 
 `run-17-bios-summary.txt` and `run-17-uefi-summary.txt` are the exact
 `summary.txt` files from this run's artifacts. `run-14-bios-attempt-1-summary.txt`
-is kept because it is the evidence for the open BIOS failure above.
+is kept because it is the evidence for the open BIOS failure above, and
+`run-14-bios-summary.txt` is the passing rerun that followed it.
 
 The screenshots are not committed: the artifacts hold about 2.7 MB of PNGs and are
 the right home for images a rerun regenerates. Each run uploads `boot-test-bios`
