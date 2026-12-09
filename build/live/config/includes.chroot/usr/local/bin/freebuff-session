@@ -12,6 +12,16 @@ export XDG_CURRENT_DESKTOP=Freebuff
 export QT_QPA_PLATFORM=wayland
 export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
 
+# KWin reads the user rule file first. Install the shell's no-title-bar rule
+# there, so the desktop surface gets no window decoration (runs #18 and #19
+# still showed a title bar with the rule only in /etc/xdg).
+config_home="${XDG_CONFIG_HOME:-$HOME/.config}"
+mkdir -p "$config_home"
+if [ ! -f "$config_home/kwinrulesrc" ]; then
+	cp /usr/share/freebuff/kwinrulesrc "$config_home/kwinrulesrc" 2>/dev/null || \
+		echo "freebuff-session: cannot install the KWin rule file" >&2
+fi
+
 # A socket left by an earlier session would make the wait below succeed early.
 rm -f "${XDG_RUNTIME_DIR}/freebuff"
 # A ready file left by an earlier session would start the terminal too early.

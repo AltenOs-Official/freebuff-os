@@ -1,0 +1,32 @@
+# KWin window rules for Freebuff OS v0.1.
+#
+# The shell is a desktop surface, not an application window. Qt asks for a
+# frameless window, but KWin drew server-side decorations for it in runs #18
+# and #19: the panel sat 30 px down under a "Freebuff Shell" title bar. These
+# rules remove the border for the shell's app_id.
+#
+# Rule 2 covers the case where Qt reports the interpreter name instead of the
+# desktop file name. Nothing else in the image runs a Python GUI.
+#
+# freebuff-session copies this file to $XDG_CONFIG_HOME/kwinrulesrc before KWin
+# starts, because KWin reads the user file first. /etc/xdg/kwinrulesrc carries
+# the same content as a system-wide fallback.
+[General]
+count=2
+rules=1,2
+
+[1]
+Description=Freebuff shell has no title bar
+noborder=true
+noborderrule=2
+wmclass=freebuff-shell
+wmclassmatch=1
+types=1
+
+[2]
+Description=Python-hosted Freebuff shell has no title bar
+noborder=true
+noborderrule=2
+wmclass=python3
+wmclassmatch=1
+types=1
