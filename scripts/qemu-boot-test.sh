@@ -70,8 +70,13 @@ summary=$out/summary.txt
 
 # Remove evidence names left by an earlier run. A copy that fails must not be
 # satisfied by a file this run did not write, and the summary must never name a
-# picture from an older boot.
+# picture from an older boot. A path that cannot be removed stops the run.
 rm -f "$out"/00-grub.png "$out"/01-greeter.png "$out"/0[2-7]-*.png 2>/dev/null || true
+leftover=$(ls -d "$out"/00-grub.png "$out"/01-greeter.png "$out"/0[2-7]-*.png 2>/dev/null || true)
+if [ -n "$leftover" ]; then
+	echo "cannot remove stale evidence: $leftover" >&2
+	exit 2
+fi
 
 note() { printf '%s\n' "$*"; }
 # Every failure is counted: the run cannot report PASS while a FAIL line was

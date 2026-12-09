@@ -34,6 +34,14 @@ jobs:
           chmod +x build/live/auto/config build/live/auto/build
           chmod +x build/live/config/includes.chroot/usr/local/bin/freebuff-session
 
+      # The evidence rules of the boot test, checked without QEMU. This runs
+      # before the image exists so a broken copy rule cannot spend 7 minutes on
+      # a build and then upload a PASS that names the wrong picture.
+      - name: Test boot-test evidence rules (stubs)
+        run: |
+          chmod +x scripts/test-boot-evidence.sh
+          scripts/test-boot-evidence.sh
+
       - name: Free disk space
         run: |
           sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
