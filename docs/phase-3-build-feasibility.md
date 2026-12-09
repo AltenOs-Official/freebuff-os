@@ -6,9 +6,9 @@ assumption - **can a Freebuff OS image be produced at $0 from a browser-only set
 ## Answer
 
 Yes. A public GitHub repository with a standard `ubuntu-24.04` runner builds the
-Debian 13 live image in about seven and a half minutes, free of charge, and the
-resulting ISO boots to a Wayland desktop session under both BIOS and UEFI in QEMU
-(run #14; the numbers are in [`evidence/README.md`](evidence/README.md)). Nothing in
+Debian 13 live image in about seven minutes, free of charge, and the resulting ISO
+boots to a Wayland desktop session under both BIOS and UEFI in QEMU (run #16; the
+numbers are in [`evidence/README.md`](evidence/README.md)). Nothing in
 the path costs money. What has **not** happened is a boot on real hardware, and the
 QEMU runs use TCG because hosted runners have no `/dev/kvm`.
 
@@ -37,8 +37,8 @@ The planning workspace (this cloud sandbox) was measured directly:
 
 ## Current build
 
-Run [#14](https://github.com/AltenOs-Official/freebuff-os/actions/runs/48202296751)
-of the public repository's `build-iso` workflow, commit `9885c47`, is the current
+Run [#16](https://github.com/AltenOs-Official/freebuff-os/actions/runs/48210498587)
+of the public repository's `build-iso` workflow, commit `cebeac5`, is the current
 build. Its size, hash, package count, timings and boot results are in the run
 record, [`evidence/README.md`](evidence/README.md). This page records what the runs
 taught and what is still unverified.
@@ -87,7 +87,9 @@ the boot test below does.
 | #11 | green | `plymouth.ignore-serial-consoles` and GRUB patterns that match GRUB's menu lines: both firmwares PASS with a painted splash (mean brightness 0.303) and an unforced GRUB boot. |
 | #12 | green | An audit showed the test could still report PASS with FAIL lines. `fail()` now counts failures and PASS requires zero of them; the login is proved by `uname -r` output rather than the echoed command line, os-release needs `PRETTY_NAME`/`VERSION_ID`, the splash needs a frame brighter than 0.02, and the menu is sampled every 3 s for the first minute, so UEFI's GRUB menu is now captured and passes. |
 | #13 | green | An audit of the evidence, not the image: `00-grub.png` was whatever was on screen 4 s after QEMU started, so on UEFI it held the TianoCore logo, and a failed screendump left the previous frame's OCR text in scope. Named frames are now copied by the check that matched their frame, a failed capture clears the text and frame id and retires the login attempt, and the login phase fails with its real cause instead of blaming the greeter. Both firmwares PASS, 0 failures. |
-| #14 | green on rerun | Two findings. A named frame was not part of the result: with a dangling target the run still reported PASS with 0 failures, so every copy is now a check and the GRUB frame is retried. And the BIOS job's first boot never reached the greeter - 69 text-free frames over 600 s, with a `debian login:` prompt on the serial console; the rerun passed and the cause is unknown, because the serial console does not carry the journal. |
+| #14 | green on rerun | Two findings. A named frame was not part of the result: with a dangling target the run still reported PASS with 0 failures, so every copy is now a check and the GRUB frame is retried. And the BIOS job's first boot never reached the greeter - 67 captures with no text out of 69 over 600 s, with a `debian login:` prompt on the serial console; the rerun passed and the cause is unknown, because the serial console does not carry the journal. |
+| #15 | green | An audit found the last false pass: a read-only `00-grub.png` left by an earlier run made the copy fail, but the final existence test was satisfied by that old file, so the run passed with a picture from a different boot. Named files are now deleted before QEMU starts, each copy must produce a non-empty regular file through a temporary name, and the GRUB PASS depends on the frame kept in this run. The UEFI job also showed a real GRUB menu that the test called "not captured": tesseract read the theme footer `c: cmd-line` as `omd-1ine`, so no frame matched. |
+| #16 | green | The GRUB pattern now accepts that mangled footer, so 00-grub.png is the UEFI menu frame (16 s) rather than absent. Both firmwares PASS, 0 failures; a directory in place of `00-grub.png` fails the run where it used to pass. |
 
 Problems found by inspecting the configuration before any run:
 
@@ -174,6 +176,16 @@ A seventh sat in the evidence files themselves. A copy of a named frame was not 
 check, so a missing `00-grub.png` or `07-splash.png` still ended in PASS; every
 copy is now a FAIL line if it does not produce a non-empty file (run #14).
 
+An eighth was the other half of that: a file left by an earlier run could satisfy
+the check when the copy failed, so a PASS could name a picture from a different
+boot. Named files are now deleted before the run starts, each copy goes through a
+temporary regular file, and the GRUB PASS uses the frame kept in this run, not a
+file that happens to exist (run #15).
+
+A ninth sat in the GRUB pattern: tesseract read the theme footer as `omd-1ine`,
+so a real UEFI menu was reported as not captured and no `00-grub.png` was written.
+The pattern now accepts that reading, and run #16 keeps the UEFI menu frame (16 s).
+
 ## What remains unverified
 
 1. **No hardware boot.** Every result is QEMU TCG; boot times are emulation times and
@@ -186,8 +198,8 @@ copy is now a FAIL line if it does not produce a non-empty file (run #14).
    this image.
 6. The live user has passwordless sudo - expected for live media, not acceptable for
    an installed system.
-7. One BIOS boot in six recent runs never started the greeter, and the journal of
-   that boot was not captured. The failure is open, not explained.
+7. A BIOS boot did not start the greeter once (run #14, attempt 1), and the
+   journal of that boot was not captured. The failure is open, not explained.
 
 ## Next verification, in order
 
@@ -221,7 +233,7 @@ Ideas for the next milestones, not decisions. None of them is tested.
 **Build and evidence**
 
 6. Reproducible image: build the same commit twice and compare the hashes. The
-   build time is embedded in the image, and runs #13 and #14 already differ.
+   build time is embedded in the image, and runs #14, #15 and #16 already differ.
 7. A longer-lived evidence bundle (summary plus four frames) attached to a release,
    since artifacts expire after 7 days and images are not committed.
 8. A size budget for the image: 496 MB now, with Flatpak, firmware and the

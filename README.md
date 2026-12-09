@@ -6,7 +6,7 @@ A Linux-based operating system with its own desktop environment, built on Debian
 BIOS and UEFI: GRUB hands over to a Debian 13 kernel, Plymouth paints a splash,
 SDDM offers the **Freebuff Desktop** session, `user`/`live` logs in, and the
 placeholder KWin session runs a `foot` terminal on Wayland. Every claim below is
-backed by a recorded boot test (run [#14](https://github.com/AltenOs-Official/freebuff-os/actions/runs/48202296751));
+backed by a recorded boot test (run [#16](https://github.com/AltenOs-Official/freebuff-os/actions/runs/48210498587));
 what was not tested is listed as not tested.
 
 The Freebuff desktop shell does not exist yet: `freebuff-session` is a placeholder
@@ -16,21 +16,20 @@ session name.
 
 ## Boot verification
 
-Run [#14](https://github.com/AltenOs-Official/freebuff-os/actions/runs/48202296751)
-of the `build-iso` workflow, commit `9885c47`, on a standard 4-vCPU
+Run [#16](https://github.com/AltenOs-Official/freebuff-os/actions/runs/48210498587)
+of the `build-iso` workflow, commit `cebeac5`, on a standard 4-vCPU
 `ubuntu-24.04` runner:
 
 | Field | Value |
 |---|---|
 | ISO | `freebuff-os-v0.1-amd64.hybrid.iso` |
 | Size | 496,089,540 bytes (473.1 MiB) |
-| SHA-256 | `05e53739bebe7512696cfe3df066e8a1ede4b53d1b6e09f528a3199853403792` |
-| Boot test, BIOS | **PASS** on rerun: 0 failures |
+| SHA-256 | `608a9fa69929e73c77dacbe40ba393a410fe9924866cd48987efca1964be1b69` |
+| Boot test, BIOS | **PASS**: 0 failures |
 | Boot test, UEFI | **PASS**: 0 failures |
 
-The first BIOS attempt never reached the greeter (black screen, serial login
-prompt). The rerun passed and its summary is the record; the failed summary is
-committed beside it. The cause is not diagnosed.
+One earlier BIOS boot, in run #14, never reached the greeter. The rerun passed,
+and this run's BIOS boot passed too; the cause is not diagnosed.
 
 The full record - build and harness times, package count, kernel, named frames and
 the PASS criteria - is in [`docs/evidence/`](docs/evidence/).
