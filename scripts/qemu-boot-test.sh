@@ -8,7 +8,11 @@
 #
 # Evidence in <outdir>:
 #   frames/frame-NNN.png         one screen capture every SAMPLE_SECONDS
-#   00-grub.png ... 07-splash.png   named key frames
+#   00-grub.png ... 07-splash.png   named key frames. Each copy is made from
+#                                the frame whose text passed the check it is
+#                                named after, so a name never describes a
+#                                different screen. 00-grub.png is absent when
+#                                no frame matched the GRUB menu.
 #   frames.log                   "seconds<TAB>OCR text" for every capture
 #   serial.log                   guest serial console (kernel and systemd warnings)
 #   qemu.log                     QEMU stderr
@@ -227,18 +231,31 @@ type_text() {
 
 frame_no=0
 cur=
+cur_frame=
 start_epoch=$(date +%s)
 elapsed=0
 
+# Copy one captured frame to its evidence name. The copy is made by the caller
+# only after that frame's own text passed the matching check, so the named
+# frames record events and not sample times.
+keep_frame() {
+	local frame=$1 name=$2
+	[ -n "$frame" ] || return 1
+	cp "$out/frames/$frame.png" "$out/$name.png" 2>/dev/null || return 1
+}
+
 capture() {
-	local friendly=${1:-}
 	local f
 	frame_no=$((frame_no + 1))
 	f=$(printf 'frame-%03d' "$frame_no")
-	shot "$f" || return 1
-	if [ -n "$friendly" ]; then
-		cp "$out/frames/$f.png" "$out/$friendly.png" 2>/dev/null || true
+	if ! shot "$f"; then
+		# A failed screendump has no text. Clear both so no later check can
+		# read the previous frame's text as this frame's contents.
+		cur=
+		cur_frame=
+		return 1
 	fi
+	cur_frame=$f
 	cur=$(ocr "$out/frames/$f.png")
 	printf '%s\t%s\n' "$(( $(date +%s) - start_epoch ))" "$cur" >>"$log"
 	# A text-free frame before the greeter is the boot splash, or a black
@@ -258,6 +275,7 @@ capture() {
 
 greeter=0
 grub_seen=0
+grub_frame=
 grub_forced=0
 left_login=0
 logged_in=0
@@ -273,10 +291,19 @@ boot_deadline=$((limit - 180))
 
 # --- phase 1: boot to the greeter -------------------------------------------
 
-sleep 4
-capture 00-grub || note "first capture failed (screendump not ready yet)"
-if printf '%s' "$cur" | grep -qE "$grub_re"; then
+# Record the GRUB screen. The frame kept as 00-grub.png is the first one whose
+# own OCR text matched the menu, whatever second that happened on.
+remember_grub() {
 	grub_seen=1
+	[ -n "$grub_frame" ] && return 0
+	grub_frame=$cur_frame
+	keep_frame "$cur_frame" 00-grub || note "could not copy $cur_frame to 00-grub.png"
+}
+
+sleep 4
+capture || note "first capture failed (screendump not ready yet)"
+if printf '%s' "$cur" | grep -qE "$grub_re"; then
+	remember_grub
 fi
 consecutive_failures=0
 while :; do
@@ -285,7 +312,7 @@ while :; do
 	if capture; then
 		consecutive_failures=0
 		if printf '%s' "$cur" | grep -qE "$grub_re"; then
-			grub_seen=1
+			remember_grub
 			# The ISO is supposed to boot by itself. Only press Enter if the
 			# menu is still there a minute in, and record that. The menu is
 			# legitimately visible for ~17 s under TCG (5 s timeout, theme
@@ -299,6 +326,7 @@ while :; do
 		fi
 		if printf '%s' "$cur" | grep -qE "$greeter_re"; then
 			greeter=1
+			keep_frame "$cur_frame" 01-greeter || note "could not keep the greeter frame"
 			break
 		fi
 	else
@@ -319,7 +347,6 @@ while :; do
 done
 
 if [ "$greeter" -eq 1 ]; then
-	cp "$out/frames/$(printf 'frame-%03d' "$frame_no").png" "$out/01-greeter.png" 2>/dev/null || true
 	pass "SDDM greeter rendered (maui theme text recognised at ${elapsed}s)"
 	note "greeter at ${elapsed}s"
 else
@@ -330,6 +357,7 @@ fi
 
 if [ "$greeter" -eq 1 ]; then
 	sleep 6
+	login_shots=0
 	for attempt in 1 2 3; do
 		note "login attempt $attempt as user/live"
 		# The maui theme focuses the password box of the current user tile, and
@@ -340,7 +368,14 @@ if [ "$greeter" -eq 1 ]; then
 		type_text live
 		sendkey ret
 		sleep 12
-		capture "02-login-$attempt" || true
+		# A failed screendump cannot end the login phase: it proves nothing
+		# about the screen, so the attempt is retired instead.
+		if ! capture; then
+			note "screendump after login attempt $attempt failed"
+			continue
+		fi
+		login_shots=$((login_shots + 1))
+		keep_frame "$cur_frame" "02-login-$attempt" || note "could not keep the login frame"
 		if ! printf '%s' "$cur" | grep -qE "$greeter_re|login failed"; then
 			left_login=1
 			break
@@ -349,6 +384,8 @@ if [ "$greeter" -eq 1 ]; then
 
 	if [ "$left_login" -eq 1 ]; then
 		note "the login form disappeared after the password"
+	elif [ "$login_shots" -eq 0 ]; then
+		fail "login could not be judged: every screendump after the password failed"
 	else
 		fail "greeter still showing after three login attempts"
 	fi
@@ -365,7 +402,11 @@ if [ "$left_login" -eq 1 ]; then
 		type_text "$1"
 		sendkey ret
 		sleep 8
-		capture "$2" || true
+		if capture; then
+			keep_frame "$cur_frame" "$2" || note "could not keep the $2 frame"
+		else
+			note "screendump failed after '$1'; no text recorded for this command"
+		fi
 		session_text="$session_text $cur"
 	}
 
