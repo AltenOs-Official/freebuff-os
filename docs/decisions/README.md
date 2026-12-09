@@ -1,7 +1,7 @@
 # Decision record
 
 Canonical status of every official decision. Decisions 1–32 come from the project
-specification; 33–47 were made during Phase 2 (technical architecture); 48–52 were
+specification; 33–47 were made during Phase 2 (technical architecture); 48–53 were
 made during Phase 3 to build and verify the first bootable image.
 A decision marked *conditional* is confirmed, with a stated dependency.
 
@@ -59,6 +59,7 @@ A decision marked *conditional* is confirmed, with a stated dependency.
 | 50 | Boot splash | **Confirmed — Plymouth `spinfinity`**, selected by a chroot hook that also rebuilds the initramfs, plus `plymouth.ignore-serial-consoles`. Plymouth ships no selection and paints nothing without one, and it deliberately hides the splash when a serial console exists |
 | 51 | Serial console | **Confirmed — `console=ttyS0,115200 console=tty0`**, diagnostic only, `tty0` last so `/dev/console` stays on the screen. Quiet once the splash runs, because the screen belongs to Plymouth |
 | 52 | Boot verification | **Confirmed — every build boots the ISO under BIOS and UEFI** with `scripts/qemu-boot-test.sh` (TCG, since hosted runners have no `/dev/kvm`). It gates on greeter, painted splash, login, a typed command, an unforced GRUB boot and zero FAIL lines, and uploads screenshots, OCR log and summary |
+| 53 | Boot-test evidence integrity | **Confirmed — a named frame is the frame whose own text passed its check**, and a failed screendump clears the OCR text and the frame id. Named frames are copied by the check that matched them: `00-grub.png` is the GRUB menu or absent, never whatever was on screen at a fixed second. The login phase retires an attempt it could not see, and fails with that cause if it never saw the screen |
 
 ## Conditions attached to confirmed decisions
 
@@ -100,3 +101,9 @@ do not change any decision.
   was added after a run passed or failed for the wrong reason. The splash check is a
   brightness proxy: it proves a bright text-free frame appeared before the greeter,
   and the kept frame (`07-splash.png`) is the `spinfinity` splash, confirmed by eye.
+- **Decision 53:** `00-grub.png` used to be the frame captured at 4 s, so on UEFI it
+  held the TianoCore logo while the menu appeared 5 s later; it is now copied from
+  the frame whose OCR text matched the menu, and it is absent when none did. A
+  failed screendump clears `cur` and `cur_frame` before returning, so no check can
+  read the previous frame's text as the current screen, and the login phase retires
+  the attempt instead of ending on a missing frame.

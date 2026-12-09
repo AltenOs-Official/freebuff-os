@@ -8,9 +8,9 @@ assumption - **can a Freebuff OS image be produced at $0 from a browser-only set
 Yes. A public GitHub repository with a standard `ubuntu-24.04` runner builds the
 Debian 13 live image in about seven and a half minutes, free of charge, and the
 resulting ISO boots to a Wayland desktop session under both BIOS and UEFI in QEMU
-(run #12, below). Nothing in the path costs money. What has **not** happened is a
-boot on real hardware, and the QEMU runs use TCG because hosted runners have no
-`/dev/kvm`.
+(run #13; the numbers are in [`evidence/README.md`](evidence/README.md)). Nothing in
+the path costs money. What has **not** happened is a boot on real hardware, and the
+QEMU runs use TCG because hosted runners have no `/dev/kvm`.
 
 ## Host inspected
 
@@ -37,23 +37,17 @@ The planning workspace (this cloud sandbox) was measured directly:
 
 ## Current build
 
-Run [#12](https://github.com/AltenOs-Official/freebuff-os/actions/runs/48159800264)
-of the public repository's `build-iso` workflow, commit `8f0269d`:
+Run [#13](https://github.com/AltenOs-Official/freebuff-os/actions/runs/48197434927)
+of the public repository's `build-iso` workflow, commit `81d6dcf`, is the current
+build. Its size, hash, package count, timings and boot results are in the run
+record, [`evidence/README.md`](evidence/README.md). This page records what the runs
+taught and what is still unverified.
 
-| Measurement | Value |
-|---|---|
-| ISO | `freebuff-os-v0.1-amd64.hybrid.iso` |
-| Size | **496,089,540 bytes** (473.1 MiB) |
-| SHA-256 | `e3c9266ef5a52887fa13b3e0779e0201fc69e971df5cb036d1482a31233665fa` |
-| Build job | **8 min 16 s** (20:58:16 to 21:06:32 UTC) |
-| Kernel | `6.12.121+deb13-amd64` |
-| Packages in the image | **549**, from live-build's `live-image-amd64.packages` (tab-separated name and version) |
-| Warnings | one benign: `Skipping removal of chroot_debianchroot, it is not applied` |
-
-The ISO in this table is 13.6 MB larger than the one read back below (run #5): the
-boot splash theme, its initramfs entry and the GRUB font account for the
-difference. The layout is unchanged, and the boot test starts the current ISO under
-both firmwares, so the additions are exercised rather than assumed.
+The ISO layout below was read back from the run #5 image with `pycdlib` and has not
+changed since. That image was 461 MB; the current one is 473.1 MiB, and the boot
+splash theme, its initramfs entry, the GRUB font, the Plymouth selection and the
+serial console account for the difference. The boot test starts the current ISO on
+both firmware paths, so those additions are exercised rather than assumed.
 
 Runs #3 to #5 share the ISO size and package set but not the hash: run #4 added
 `live-config.noautologin`, and run #5 changed the session script.
@@ -92,6 +86,7 @@ the boot test below does.
 | #10 | red | A Plymouth theme was selected and a serial console added: the serial console made Plymouth skip the splash, and the test's GRUB pattern matched systemd's own "configure a live system" text, pressed Enter at 38 s and reported a timeout that never happened. |
 | #11 | green | `plymouth.ignore-serial-consoles` and GRUB patterns that match GRUB's menu lines: both firmwares PASS with a painted splash (mean brightness 0.303) and an unforced GRUB boot. |
 | #12 | green | An audit showed the test could still report PASS with FAIL lines. `fail()` now counts failures and PASS requires zero of them; the login is proved by `uname -r` output rather than the echoed command line, os-release needs `PRETTY_NAME`/`VERSION_ID`, the splash needs a frame brighter than 0.02, and the menu is sampled every 3 s for the first minute, so UEFI's GRUB menu is now captured and passes. |
+| #13 | green | An audit of the evidence, not the image: `00-grub.png` was whatever was on screen 4 s after QEMU started, so on UEFI it held the TianoCore logo, and a failed screendump left the previous frame's OCR text in scope. Named frames are now copied by the check that matched their frame, a failed capture clears the text and frame id and retires the login attempt, and the login phase fails with its real cause instead of blaming the greeter. Both firmwares PASS, 0 failures. |
 
 Problems found by inspecting the configuration before any run:
 
@@ -129,7 +124,7 @@ Problems found by inspecting the configuration before any run:
 - Firmware is disabled for this proof build (`--firmware-chroot false`): QEMU needs
   none, and `firmware-linux` pulls every vendor blob, which would dominate the image.
 
-## Boot verification (run #12)
+## Boot verification
 
 [`scripts/qemu-boot-test.sh`](../scripts/qemu-boot-test.sh) boots an ISO and records
 what actually appears on screen. CI runs it twice per build, once per firmware, in a
@@ -153,19 +148,11 @@ did not need a keypress. The result also requires zero FAIL lines, so a failed
 os-release or Wayland check cannot end in PASS. Failure lines carry the observed OCR
 text in `frames.log`, and the run exits non-zero if any check failed.
 
-| Run #12 | BIOS | UEFI |
-|---|---|---|
-| Result | **PASS**, 0 failures | **PASS**, 0 failures |
-| Job duration | 220 s | 219 s |
-| Harness duration | 195 s | 162 s |
-| Greeter recognised | 124 s | 93 s |
-| Splash frame | `frame-016`, brightness 0.303 | `frame-014`, brightness 0.303 |
-| GRUB | menu seen, booted without a keypress | menu seen at 9 s, booted without a keypress |
-| Session | `freebuff_boot_ok`, `6.12.121+deb13-amd64`, Debian 13 trixie, `wayland` | same |
-
-The PASS/FAIL summaries are committed in [`docs/evidence/`](evidence/); the
-screenshots - including one frame that shows the whole session proof chain - are
-uploaded with the boot-test artifacts and described there.
+The result of the current run, with its timings and named frames, is in the run
+record, [`evidence/README.md`](evidence/README.md). The PASS/FAIL summaries it
+quotes are committed beside it; the screenshots - including one frame that shows the
+whole session proof chain - are uploaded with the boot-test artifacts and described
+there.
 
 The boot test found four real defects that no static check would have caught: an
 infinite GRUB timeout, a GRUB theme loading without its font, a Plymouth splash that
@@ -175,6 +162,12 @@ pattern matched systemd's boot text, and the original login check credited a log
 when the greeter merely redrew. A fifth sat in its own bookkeeping: the result was
 derived from five flags, so a failed kernel, os-release or Wayland check could still
 end in PASS. The run now counts failures and requires zero of them.
+
+A sixth sat in its evidence. `00-grub.png` was whatever was on screen 4 s after
+QEMU started, which on UEFI was the TianoCore logo, and a failed screendump left
+the previous frame's text in scope for the next check. Each named frame is now
+copied by the check that matched that frame, and a failed capture clears the text
+and retires the login attempt (run #13).
 
 ## What remains unverified
 
@@ -197,6 +190,38 @@ end in PASS. The run now counts failures and requires zero of them.
    boot test (it checks pixels and text, not the artwork).
 3. Calamares completes an install into a virtual disk, and the installed system boots
    and rolls back to a pre-update snapshot.
+
+## Follow-ups worth considering
+
+Ideas for the next milestones, not decisions. None of them is tested.
+
+**Verification**
+
+1. A KVM run, then one UEFI laptop and one BIOS machine with Secure Boot off. Every
+   timing in this document is emulation.
+2. Boot a pull request, not only a push to `main`, so a change cannot reach the
+   branch without a boot test.
+3. Keep the serial log of each release beside its summary. It is the cheapest
+   signal when a boot regresses.
+
+**Image**
+
+4. Freebuff splash, greeter and shell (Decisions 3, 9, 16, 17, 33). The boot test
+   matches text and pixels, so its greeter pattern must change with the design.
+5. Calamares install into a blank disk, first boot of the installed system, and a
+   rollback to a pre-update snapshot (Decisions 46, 38, 12).
+6. Firmware blobs, and a Wi-Fi, audio and suspend test on hardware (Decision 36).
+7. Guest session and a password policy for installed systems: the live user has
+   passwordless sudo (Decision 39).
+
+**Build and evidence**
+
+8. Reproducible image: build the same commit twice and compare the hashes. Every
+   build so far changed the image, so this has not been tested.
+9. A longer-lived evidence bundle (summary plus four frames) attached to a release,
+   since artifacts expire after 7 days and images are not committed.
+10. A size budget for the image: 496 MB now, with Flatpak, firmware and the
+    installer still to come.
 
 ## Cost
 
