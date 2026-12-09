@@ -6,9 +6,9 @@ assumption - **can a Freebuff OS image be produced at $0 from a browser-only set
 ## Answer
 
 Yes. A public GitHub repository with a standard `ubuntu-24.04` runner builds the
-Debian 13 live image in about nine minutes including its evidence test, free of
+Debian 13 live image in about eight minutes including its evidence test, free of
 charge, and the resulting ISO boots to a Wayland desktop session under both BIOS
-and UEFI in QEMU (run #17; the numbers are in
+and UEFI in QEMU (run #21; the numbers are in
 [`evidence/README.md`](evidence/README.md)). Nothing in
 the path costs money. What has **not** happened is a boot on real hardware, and the
 QEMU runs use TCG because hosted runners have no `/dev/kvm`.
@@ -38,16 +38,16 @@ The planning workspace (this cloud sandbox) was measured directly:
 
 ## Current build
 
-Run [#17](https://github.com/AltenOs-Official/freebuff-os/actions/runs/48215166596)
-of the public repository's `build-iso` workflow, commit `837b8fe`, is the current
+Run [#21](https://github.com/AltenOs-Official/freebuff-os/actions/runs/48410678241)
+of the public repository's `build-iso` workflow, commit `9c6fcb6`, is the current
 build. Its size, hash, package count, timings and boot results are in the run
 record, [`evidence/README.md`](evidence/README.md). This page records what the runs
 taught and what is still unverified.
 
 The ISO layout below was read back from the run #5 image with `pycdlib` and has not
-changed since. That image was 461 MB; the current one is 473.1 MiB, and the boot
-splash theme, its initramfs entry, the GRUB font, the Plymouth selection and the
-serial console account for the difference. The boot test starts the current ISO on
+changed since. That image was 461 MB; the current one is 485.1 MiB, and the boot
+splash theme, its initramfs entry, the GRUB font, the Plymouth selection, the
+serial console and the Qt 6/QML shell account for the difference. The boot test starts the current ISO on
 both firmware paths, so those additions are exercised rather than assumed.
 
 Runs #3 to #5 share the ISO size and package set but not the hash: run #4 added
@@ -92,6 +92,10 @@ the boot test below does.
 | #15 | green | An audit found the last false pass: a read-only `00-grub.png` left by an earlier run made the copy fail, but the final existence test was satisfied by that old file, so the run passed with a picture from a different boot. Named files are now deleted before QEMU starts, each copy must produce a non-empty regular file through a temporary name, and the GRUB PASS depends on the frame kept in this run. The UEFI job also showed a real GRUB menu that the test called "not captured": tesseract read the theme footer `c: cmd-line` as `omd-1ine`, so no frame matched. |
 | #16 | green | The GRUB pattern now accepts that mangled footer, so 00-grub.png is the UEFI menu frame (16 s) rather than absent. Both firmwares PASS, 0 failures; a directory in place of `00-grub.png` fails the run where it used to pass. |
 | #17 | green | The evidence rules themselves were tested only in a scratch directory. `scripts/test-boot-evidence.sh` is now committed and runs in CI before the build (step success in this run); it covers six cases in about 80 s. The harness also stops with exit 2 when a named file from an earlier run cannot be removed. Both firmwares PASS with 0 failures; `00-grub.png` is `frame-001` (BIOS, 5 s) and `frame-003` (UEFI, 17 s). |
+| #18 | red | The first frontend run: the PyQt6/QML shell rendered, the boot test gained a shell check and `08-shell.png`, and both firmwares passed every check except `XDG_SESSION_TYPE`, which OCR read as `wyland` (the terminal showed `wayland`). The frame also showed a KWin title bar above the shell panel. The pattern now accepts `yland`. |
+| #19 | green | Both firmwares PASS with 0 failures, the shell panel is recognised by the boot test, and the ISO is 564 packages. The title-bar rule was in `/etc/xdg/kwinrulesrc` only, and the frame still shows the decoration, so KWin did not apply it there. |
+| #20 | green | The session copies the rule to `$XDG_CONFIG_HOME/kwinrulesrc` before KWin starts, and a second rule matches the interpreter name. Both firmwares PASS; the title bar is still present. |
+| #21 | green | A third rule matches the window title `Freebuff Shell`, which the frame proves. Both firmwares PASS with 0 failures; the title bar is still present, so the rule is not the cause or KWin ignores `noborder`. The defect is open and cosmetic. |
 
 Problems found by inspecting the configuration before any run:
 
@@ -121,9 +125,10 @@ Problems found by inspecting the configuration before any run:
 
 ## Scope of the v0.1 image
 
-- Desktop: KWin 6.3 on Wayland with SDDM, the `maui` greeter theme and one terminal
-  (`foot`). The Freebuff shell does not exist yet, so `freebuff-session` is an
-  explicit placeholder that starts KWin plus a terminal.
+- Desktop: KWin 6.3 on Wayland with SDDM and the `maui` greeter theme. The session
+  starts the first Freebuff shell (PyQt6 + QML: panel, clock and date, Apps
+  launcher with Terminal and About, welcome card) and one terminal (`foot`) above
+  it. The rest of the shell does not exist.
 - Not in v0.1: Flatpak store, Calamares, btrfs/snapper, firmware blobs. They belong
   to the v0.5/v1.0 milestones and are recorded in the decision record, not dropped.
 - Firmware is disabled for this proof build (`--firmware-chroot false`): QEMU needs
@@ -209,6 +214,11 @@ copy rule or the GRUB pattern is caught before an image exists.
    an installed system.
 7. A BIOS boot did not start the greeter once (run #14, attempt 1), and the
    journal of that boot was not captured. The failure is open, not explained.
+8. The shell window gets a KWin title bar. Rules matched by app_id, interpreter
+   name and window title, in the user config and `/etc/xdg`, did not remove it in
+   runs #18 to #21. The cause is not diagnosed. It is cosmetic.
+9. The shell is one slice: no dashboard, widgets, notifications, settings, lock or
+   login screen, and the greeter and splash are still stock.
 
 ## Next verification, in order
 
@@ -245,8 +255,12 @@ Ideas for the next milestones, not decisions. None of them is tested.
    build time is embedded in the image, and runs #14 to #17 already differ.
 7. A longer-lived evidence bundle (summary plus four frames) attached to a release,
    since artifacts expire after 7 days and images are not committed.
-8. A size budget for the image: 496 MB now, with Flatpak, firmware and the
+8. A size budget for the image: 485 MiB now, with Flatpak, firmware and the
    installer still to come.
+9. Diagnose the KWin title bar: log the shell window's app_id and the rules KWin
+   loaded (`kwin_wayland --replace` with debug output, or `qdbus org.kde.KWin
+   /KWin supportInformation`), then match on what KWin reports. The current three
+   rules were guesses, and the frame disproved all of them.
 
 ## Cost
 
