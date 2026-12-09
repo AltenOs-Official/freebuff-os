@@ -73,11 +73,6 @@ A decision marked *conditional* is confirmed, with a stated dependency.
   artifact. Without it, the same verified pipeline runs with release-bound updates.
 - **Decision 32 (APT layer):** coherent because Decision 38 chose a mutable root with
   snapshots; no `dist-upgrade` of image-owned packages is permitted.
-- **Decision 32 (owner choice):** the project owner chose Option C on 9 December 2026
-  after the three options were compared. The five policies that apply the choice are
-  recorded in [`architecture.md`](../architecture.md#applications). Of the four
-  install paths, only APT exists in v0.1; the store, Flatpak and the gated manual
-  flow are planned, not tested.
 
 ## Phase 3 implementation notes
 
@@ -90,7 +85,9 @@ do not change any decision.
 - **Decision 33:** the shell does not exist yet, so the image ships `freebuff-session`
   (KWin plus one terminal) and SDDM's `maui` theme as explicit placeholders.
 - **Decisions 32/41/46:** Flatpak, Calamares, btrfs and snapper are not in v0.1; they
-  arrive with v0.5 (store, snapshots) and v1.0 (installer).
+  arrive with v0.5 (store, snapshots) and v1.0 (installer). Of the four install paths
+  in Decision 32, only APT exists, because Debian ships it; the store, our own
+  packages and the gated manual flow are planned, not tested.
 - **Decisions 3, 9, 16, 17:** the boot splash and the greeter are stock (`spinfinity`,
   `maui`), and the session is a placeholder that starts KWin and `foot`. The Freebuff
   identity, the login screen and the desktop shell are not implemented; the boot test

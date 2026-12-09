@@ -37,11 +37,12 @@ Selected stack. Every choice is recorded in `docs/decisions/README.md`.
 
 ## Applications
 
-Decision 32 is Option C: the store, compatible files, APT and Flatpak. All four are
-reached through one store front end. The project owner confirmed the option on
-9 December 2026.
+Decision 32 is Option C: the store, compatible files, APT and Flatpak. The project
+owner chose it on 9 December 2026. Options A and B cannot install firmware,
+drivers, repair tools or command-line packages, and the Debian base already uses
+APT.
 
-Three tiers, and one tool that serves them:
+Three tiers:
 
 - **Image tier:** kernel, drivers, shell, settings, store front-end, file manager,
   terminal, Chromium — APT packages built and signed by us.
@@ -51,28 +52,31 @@ Three tiers, and one tool that serves them:
   flow with a warning, a snapshot, and no rollback promise for the application.
 - **APT:** available as an advanced capability, never in a guest session.
 
-Five policies keep the tiers from contradicting each other:
+No other package format is included at launch. Snap is excluded.
+
+Five rules for the build keep the tiers from contradicting each other:
 
 1. **One owner per package.** The image owns the base system and the core
-   applications. Freebuff OS updates them; a user install never replaces an
-   image-owned package with a different version, and the gated flow refuses an
+   applications. Freebuff OS updates them; a user install must never replace an
+   image-owned package with a different version, and the gated flow must refuse an
    install that would.
 2. **The store is the default path.** Graphical applications come from the curated
-   Flatpak remote. Each application shows its permissions before install.
+   Flatpak remote. Each application must show its permissions before install.
 3. **APT is advanced and explicit.** It stays available for packages that need
-   system integration. It runs behind a warning and takes a snapshot first. No
+   system integration. It must run behind a warning and take a snapshot first. No
    third-party repository is added without the user's explicit consent. Image
    packages are never `dist-upgrade`d (Decision 38).
-4. **Manual files are gated, not blocked.** A `.deb` or AppImage install warns,
-   takes a snapshot, and does not promise later updates or rollback of that
+4. **Manual files are gated, not blocked.** A `.deb` or AppImage install must warn,
+   take a snapshot, and does not promise later updates or rollback of that
    application. A `.flatpak` file installs without the gate.
-5. **Guests install nothing.** No tier is reachable from the guest session.
+5. **Guests install nothing.** No tier may be reached from the guest session.
    Security updates arrive through the Freebuff OS update path, not from a user
    install.
 
-Status: only the image tier exists in v0.1. APT is present because Debian ships
-it. The store, Flatpak, our own packages and the gated manual flow do not exist
-yet, so none of the three user tiers has been tested.
+Status: the image tier is the only one in v0.1, and the boot test exercises it
+(run #17). APT is present because Debian ships it. The store, Flatpak, our own
+packages and the gated manual flow do not exist yet, so the store and manual
+tiers are untested.
 
 ## Freebuff integration
 
