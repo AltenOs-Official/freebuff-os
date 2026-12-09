@@ -15,7 +15,9 @@
 #                                02-after-login-N plus 03-06 are the frames
 #                                taken after each action, which can be blank.
 #                                00-grub.png is absent when no frame matched the
-#                                GRUB menu. A copy that fails is a failed check.
+#                                GRUB menu. Named files from an earlier run are
+#                                removed first, and a copy that fails is a failed
+#                                check.
 #   frames.log                   "seconds<TAB>OCR text" for every capture
 #   serial.log                   guest serial console (kernel and systemd warnings)
 #   qemu.log                     QEMU stderr
@@ -65,6 +67,11 @@ log=$out/frames.log
 summary=$out/summary.txt
 : >"$log"
 : >"$summary"
+
+# Remove evidence names left by an earlier run. A copy that fails must not be
+# satisfied by a file this run did not write, and the summary must never name a
+# picture from an older boot.
+rm -f "$out"/00-grub.png "$out"/01-greeter.png "$out"/0[2-7]-*.png 2>/dev/null || true
 
 note() { printf '%s\n' "$*"; }
 # Every failure is counted: the run cannot report PASS while a FAIL line was
@@ -254,10 +261,20 @@ session_text=
 # frames record events and not sample times. A copy that fails is a failed
 # check: a summary that names a file must not describe a file that is missing.
 keep_frame() {
-	local frame=$1 name=$2
+	local frame=$1 name=$2 tmp
 	[ -n "$frame" ] || return 1
-	cp "$out/frames/$frame.png" "$out/$name.png" 2>/dev/null || return 1
-	[ -s "$out/$name.png" ]
+	tmp=$out/.$name.png.tmp
+	rm -rf "$tmp"
+	cp "$out/frames/$frame.png" "$tmp" 2>/dev/null || return 1
+	if [ ! -f "$tmp" ] || [ ! -s "$tmp" ]; then
+		rm -rf "$tmp"
+		return 1
+	fi
+	mv -f "$tmp" "$out/$name.png" 2>/dev/null || {
+		rm -rf "$tmp"
+		return 1
+	}
+	[ -f "$out/$name.png" ] && [ -s "$out/$name.png" ]
 }
 
 capture() {
@@ -471,10 +488,10 @@ if [ "$grub_forced" -eq 1 ]; then
 	fail "GRUB menu stayed up for a minute and needed Enter (the ISO should boot by itself)"
 elif [ "$grub_seen" -eq 0 ]; then
 	printf 'INFO GRUB menu was not captured before the kernel booted\n' >>"$summary"
-elif [ -s "$out/00-grub.png" ]; then
-	pass "GRUB menu appeared and the ISO booted without a keypress"
-else
+elif [ -z "$grub_frame" ]; then
 	fail "GRUB menu was seen but no frame could be kept as 00-grub.png"
+else
+	pass "GRUB menu appeared and the ISO booted without a keypress"
 fi
 
 result=FAIL
