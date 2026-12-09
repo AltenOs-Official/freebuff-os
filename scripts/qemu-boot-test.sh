@@ -494,7 +494,9 @@ if printf '%s' "$session_text" | grep -qE 'pretty.?name|version_id|debian gnu/li
 else
 	fail "cat /etc/os-release output not recognised"
 fi
-if printf '%s' "$session_text" | grep -qE 'ayland'; then
+if printf '%s' "$session_text" | grep -qE 'yland'; then
+	# Tesseract can drop the first letters of 'wayland' ('wyland' in run #18),
+	# so the check accepts the stable tail of the word.
 	pass "XDG_SESSION_TYPE reports wayland"
 else
 	fail "XDG_SESSION_TYPE output not recognised"

@@ -41,6 +41,8 @@ class Shell(QObject):
 def main():
     app = QGuiApplication(sys.argv)
     app.setApplicationName("Freebuff Shell")
+    # KWin matches its no-title-bar rule on this app_id.
+    app.setDesktopFileName("freebuff-shell")
 
     engine = QQmlApplicationEngine()
     shell = Shell()

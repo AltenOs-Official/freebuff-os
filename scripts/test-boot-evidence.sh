@@ -103,7 +103,8 @@ plan 006 'Freebuff OS v0.1 Tue 9 Dec 17:20 Apps'
 plan 007 'user@freebuff:~$ echo freebuff_boot_ok freebuff_boot_ok'
 plan 008 'user@freebuff:~$ uname -r 6.12.121+deb13-amd64'
 plan 009 'PRETTY_NAME="Debian GNU/Linux 13 (trixie)" VERSION_ID="13"'
-plan 010 'wayland'
+# The OCR reading of 'wayland' from run #18.
+plan 010 'wyland'
 
 # The UEFI footer as tesseract read it in run #15.
 printf '%s' 'Debian GNU/Linux 13 (trixie) amd64 options, omd-1ine' >"$work/uefi-002"
