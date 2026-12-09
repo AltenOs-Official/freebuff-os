@@ -59,7 +59,7 @@ A decision marked *conditional* is confirmed, with a stated dependency.
 | 50 | Boot splash | **Confirmed — Plymouth `spinfinity`**, selected by a chroot hook that also rebuilds the initramfs, plus `plymouth.ignore-serial-consoles`. Plymouth ships no selection and paints nothing without one, and it deliberately hides the splash when a serial console exists |
 | 51 | Serial console | **Confirmed — `console=ttyS0,115200 console=tty0`**, diagnostic only, `tty0` last so `/dev/console` stays on the screen. Quiet once the splash runs, because the screen belongs to Plymouth |
 | 52 | Boot verification | **Confirmed — every build boots the ISO under BIOS and UEFI** with `scripts/qemu-boot-test.sh` (TCG, since hosted runners have no `/dev/kvm`). It gates on greeter, painted splash, login, a typed command, an unforced GRUB boot and zero FAIL lines, and uploads screenshots, OCR log and summary |
-| 53 | Boot-test evidence integrity | **Confirmed — a named frame comes from the capture it describes, and a missing one fails the run.** `00-grub.png` and `01-greeter.png` are the frames whose own OCR text matched, `07-splash.png` is the frame the brightness check chose, and the rest are the frames taken after each action. A failed screendump clears the OCR text and the frame id, a failed greeter, login or command copy is a FAIL line, the GRUB copy is retried and the run fails if none is kept, the login phase retires an attempt it could not see, named files from an earlier run are deleted before the run starts, each copy must produce a non-empty regular file before it is moved into place, the GRUB PASS depends on the frame kept in this run, and the GRUB pattern accepts the theme footer as OCR reads it |
+| 53 | Boot-test evidence integrity | **Confirmed — a named frame comes from the capture it describes, and a missing one fails the run.** `00-grub.png` and `01-greeter.png` are the frames whose own OCR text matched, `07-splash.png` is the frame the brightness check chose, and the rest are the frames taken after each action. A failed screendump clears the OCR text and the frame id, a failed greeter, login or command copy is a FAIL line, the GRUB copy is retried and the run fails if none is kept, the login phase retires an attempt it could not see, named files from an earlier run are deleted before the run starts and a path that cannot be removed stops it, each copy must produce a non-empty regular file before it is moved into place, the GRUB PASS depends on the frame kept in this run, and the GRUB pattern accepts the theme footer as OCR reads it. `scripts/test-boot-evidence.sh` checks these rules without QEMU, and CI runs it before the build |
 
 ## Conditions attached to confirmed decisions
 
@@ -110,7 +110,9 @@ do not change any decision.
   ending on a missing frame. Every named frame must exist at the end of the run:
   before this rule, a dangling target still produced PASS with 0 failures. A
   later audit found the mirror case: a file left by an earlier run was credited
-  when the copy failed, so named files are deleted first and the GRUB PASS uses
-  the frame kept in this run (run #15). The GRUB pattern also accepts the theme
-  footer as tesseract reads it, because `c: cmd-line` was read as `omd-1ine` and a
-  real UEFI menu was reported as not captured (run #16).
+  when the copy failed, so named files are deleted first, a path that cannot be
+  removed stops the run, and the GRUB PASS uses the frame kept in this run (run
+  #15). The GRUB pattern also accepts the theme footer as tesseract reads it,
+  because `c: cmd-line` was read as `omd-1ine` and a real UEFI menu was reported
+  as not captured (run #16). The rules are checked without QEMU by
+  `scripts/test-boot-evidence.sh`, which CI runs before the build (run #17).

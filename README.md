@@ -6,7 +6,7 @@ A Linux-based operating system with its own desktop environment, built on Debian
 BIOS and UEFI: GRUB hands over to a Debian 13 kernel, Plymouth paints a splash,
 SDDM offers the **Freebuff Desktop** session, `user`/`live` logs in, and the
 placeholder KWin session runs a `foot` terminal on Wayland. Every claim below is
-backed by a recorded boot test (run [#16](https://github.com/AltenOs-Official/freebuff-os/actions/runs/48210498587));
+backed by a recorded boot test (run [#17](https://github.com/AltenOs-Official/freebuff-os/actions/runs/48215166596));
 what was not tested is listed as not tested.
 
 The Freebuff desktop shell does not exist yet: `freebuff-session` is a placeholder
@@ -16,31 +16,25 @@ session name.
 
 ## Boot verification
 
-Run [#16](https://github.com/AltenOs-Official/freebuff-os/actions/runs/48210498587)
-of the `build-iso` workflow, commit `cebeac5`, on a standard 4-vCPU
-`ubuntu-24.04` runner:
+Run [#17](https://github.com/AltenOs-Official/freebuff-os/actions/runs/48215166596)
+of the `build-iso` workflow, commit `837b8fe`, on a standard 4-vCPU
+`ubuntu-24.04` runner, built and booted the image. Both boot tests passed with zero
+failures.
 
-| Field | Value |
-|---|---|
-| ISO | `freebuff-os-v0.1-amd64.hybrid.iso` |
-| Size | 496,089,540 bytes (473.1 MiB) |
-| SHA-256 | `608a9fa69929e73c77dacbe40ba393a410fe9924866cd48987efca1964be1b69` |
-| Boot test, BIOS | **PASS**: 0 failures |
-| Boot test, UEFI | **PASS**: 0 failures |
+The size, SHA-256, package count, timings and named frames are in the single run
+record, [`docs/evidence/`](docs/evidence/). Before the image is built, the same job
+runs `scripts/test-boot-evidence.sh`, which checks the evidence rules without QEMU.
 
-One earlier BIOS boot, in run #14, never reached the greeter. The rerun passed,
-and this run's BIOS boot passed too; the cause is not diagnosed.
-
-The full record - build and harness times, package count, kernel, named frames and
-the PASS criteria - is in [`docs/evidence/`](docs/evidence/).
+One earlier BIOS boot, in run #14, never reached the greeter. The rerun passed and
+every BIOS boot since has passed; the cause is not diagnosed.
 
 Both boot tests prove: the SDDM greeter rendered with the Freebuff Desktop session
 selected; `user`/`live` logged in; a typed `echo freebuff_boot_ok` ran in the
 session; `uname -r` printed `6.12.121+deb13-amd64`; `/etc/os-release` printed
 Debian 13 "trixie"; `echo $XDG_SESSION_TYPE` printed `wayland`; a bright, text-free
 frame appeared before the greeter (the check measures brightness; the kept frame is
-Plymouth's `spinfinity` splash, mean 0.303); and the GRUB menu appeared and booted
-the ISO without a keypress. Both firmwares captured the menu on this run.
+Plymouth's `spinfinity` splash); and the GRUB menu appeared and booted the ISO
+without a keypress. Both firmwares captured the menu on this run.
 
 The test drives QEMU with TCG, because hosted runners have no `/dev/kvm`: those are
 emulation times, not hardware times. Nothing was tested on real hardware.
@@ -62,6 +56,7 @@ that touches `build/**`, `scripts/**` or the workflow.
 | `build/live/` | live-build configuration for the Debian 13 hybrid ISO |
 | `build/live/config/includes.chroot/` | Files placed in the image (placeholder session, SDDM configuration) |
 | `scripts/qemu-boot-test.sh` | Boots an ISO in QEMU and proves the greeter, login and session on screen |
+| `scripts/test-boot-evidence.sh` | Checks the evidence rules of the boot test without QEMU |
 | `.github/workflows/build-iso.yml` | CI: build the ISO, then boot it under BIOS and UEFI |
 
 ## Build
