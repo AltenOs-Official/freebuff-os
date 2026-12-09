@@ -8,10 +8,11 @@
 #
 # Evidence in <outdir>:
 #   frames/frame-NNN.png         one screen capture every SAMPLE_SECONDS
-#   00-grub.png ... 07-splash.png   named key frames. 00-grub.png and
+#   00-grub.png ... 08-shell.png    named key frames. 00-grub.png and
 #                                01-greeter.png come from the frame whose own
 #                                OCR text matched, 07-splash.png is the frame
-#                                the brightness check chose, and
+#                                the brightness check chose, 08-shell.png is the
+#                                frame whose text matched the shell panel, and
 #                                02-after-login-N plus 03-06 are the frames
 #                                taken after each action, which can be blank.
 #                                00-grub.png is absent when no frame matched the
@@ -71,8 +72,8 @@ summary=$out/summary.txt
 # Remove evidence names left by an earlier run. A copy that fails must not be
 # satisfied by a file this run did not write, and the summary must never name a
 # picture from an older boot. A path that cannot be removed stops the run.
-rm -f "$out"/00-grub.png "$out"/01-greeter.png "$out"/0[2-7]-*.png 2>/dev/null || true
-leftover=$(ls -d "$out"/00-grub.png "$out"/01-greeter.png "$out"/0[2-7]-*.png 2>/dev/null || true)
+rm -f "$out"/00-grub.png "$out"/01-greeter.png "$out"/0[2-8]-*.png 2>/dev/null || true
+leftover=$(ls -d "$out"/00-grub.png "$out"/01-greeter.png "$out"/0[2-8]-*.png 2>/dev/null || true)
 if [ -n "$leftover" ]; then
 	echo "cannot remove stale evidence: $leftover" >&2
 	exit 2
@@ -424,6 +425,32 @@ if [ "$greeter" -eq 1 ]; then
 	fi
 else
 	note "login not attempted: the greeter was never recognised"
+fi
+
+# --- phase 2b: the Freebuff shell -------------------------------------------
+# The shell is the visible frontend. Its panel carries the product name, which
+# the terminal does not print, so the session alone cannot satisfy this check.
+# The session script starts the shell before the terminal and waits for its
+# ready file, so the panel is on screen when the commands run.
+shell_ok=0
+if [ "$left_login" -eq 1 ]; then
+	shell_deadline=$(( $(date +%s) + 60 ))
+	while :; do
+		if capture; then
+			if printf '%s' "$cur" | grep -qE 'freebuff[[:space:]]*[o0]s'; then
+				shell_ok=1
+				keep_frame "$cur_frame" 08-shell || fail "could not keep 08-shell.png from $cur_frame"
+				break
+			fi
+		fi
+		[ "$(date +%s)" -ge "$shell_deadline" ] && break
+		sleep 3
+	done
+fi
+if [ "$shell_ok" -eq 1 ]; then
+	pass "Freebuff shell panel rendered (Freebuff OS text recognised)"
+else
+	fail "Freebuff shell panel not recognised within 60s of login"
 fi
 
 # --- phase 3: prove the session is real -------------------------------------

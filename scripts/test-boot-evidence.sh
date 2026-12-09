@@ -99,10 +99,11 @@ plan 002 "Debian GNU/Linux 13 (trixie) amd64 Advanced options for Debian GNU/Lin
 plan 003 ''
 plan 004 'Select your user and enter password Session: Freebuff Desktop'
 plan 005 ''
-plan 006 'user@freebuff:~$ echo freebuff_boot_ok freebuff_boot_ok'
-plan 007 'user@freebuff:~$ uname -r 6.12.121+deb13-amd64'
-plan 008 'PRETTY_NAME="Debian GNU/Linux 13 (trixie)" VERSION_ID="13"'
-plan 009 'wayland'
+plan 006 'Freebuff OS v0.1 Tue 9 Dec 17:20 Apps'
+plan 007 'user@freebuff:~$ echo freebuff_boot_ok freebuff_boot_ok'
+plan 008 'user@freebuff:~$ uname -r 6.12.121+deb13-amd64'
+plan 009 'PRETTY_NAME="Debian GNU/Linux 13 (trixie)" VERSION_ID="13"'
+plan 010 'wayland'
 
 # The UEFI footer as tesseract read it in run #15.
 printf '%s' 'Debian GNU/Linux 13 (trixie) amd64 options, omd-1ine' >"$work/uefi-002"
@@ -164,6 +165,8 @@ check "00-grub = frame-002" 'cmp -s $E/happy/out/00-grub.png $E/happy/out/frames
 check "01-greeter = frame-004" 'cmp -s $E/happy/out/01-greeter.png $E/happy/out/frames/frame-004.png'
 check "07-splash = frame-003" 'cmp -s $E/happy/out/07-splash.png $E/happy/out/frames/frame-003.png'
 check "02-after-login-1 = frame-005" 'cmp -s $E/happy/out/02-after-login-1.png $E/happy/out/frames/frame-005.png'
+check "08-shell = frame-006" 'cmp -s $E/happy/out/08-shell.png $E/happy/out/frames/frame-006.png'
+check "shell check passed" 'grep -q "PASS Freebuff shell panel rendered" $E/happy/out/summary.txt'
 check "no temporary files left" '[ -z "$(ls -A $E/happy/out | grep "\.tmp$")" ]'
 
 echo "== a stale file is replaced, not trusted =="

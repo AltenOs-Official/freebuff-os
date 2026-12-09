@@ -1,9 +1,10 @@
 #!/bin/sh
-# Freebuff OS v0.1 placeholder session.
+# Freebuff OS v0.1 session.
 #
-# The Freebuff shell does not exist yet. This starts KWin on Wayland and one
-# terminal so the image can be verified end to end; the real session replaces
-# this file when the shell lands.
+# Starts KWin on Wayland, the Freebuff shell, and one terminal above the shell.
+# The shell is the first frontend (panel, clock, launcher, About); the full shell
+# does not exist yet. The terminal opens after the shell reports ready, so the
+# terminal is always the top window and keeps the keyboard focus.
 set -e
 
 export XDG_SESSION_TYPE=wayland
@@ -13,6 +14,8 @@ export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
 
 # A socket left by an earlier session would make the wait below succeed early.
 rm -f "${XDG_RUNTIME_DIR}/freebuff"
+# A ready file left by an earlier session would start the terminal too early.
+rm -f "${XDG_RUNTIME_DIR}/freebuff-shell.ready"
 
 kwin_wayland --xwayland --socket freebuff &
 kwin_pid=$!
@@ -27,6 +30,25 @@ while [ ! -S "${XDG_RUNTIME_DIR}/freebuff" ]; do
 	fi
 	sleep 0.1
 	kill -0 "$kwin_pid" 2>/dev/null || exit 1
+done
+
+WAYLAND_DISPLAY=freebuff freebuff-shell &
+shell_pid=$!
+
+# Wait for the shell window before the terminal. Without this wait the terminal
+# can map first and the shell window can cover it.
+i=0
+while [ ! -f "${XDG_RUNTIME_DIR}/freebuff-shell.ready" ]; do
+	i=$((i + 1))
+	if [ "$i" -ge 100 ]; then
+		echo "freebuff-session: shell did not report ready; starting the terminal anyway" >&2
+		break
+	fi
+	sleep 0.1
+	kill -0 "$shell_pid" 2>/dev/null || {
+		echo "freebuff-session: shell exited before it was ready" >&2
+		break
+	}
 done
 
 WAYLAND_DISPLAY=freebuff foot &

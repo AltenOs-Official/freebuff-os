@@ -33,6 +33,7 @@ jobs:
         run: |
           chmod +x build/live/auto/config build/live/auto/build
           chmod +x build/live/config/includes.chroot/usr/local/bin/freebuff-session
+          chmod +x build/live/config/includes.chroot/usr/local/bin/freebuff-shell
 
       # The evidence rules of the boot test, checked without QEMU. This runs
       # before the image exists so a broken copy rule cannot spend 7 minutes on

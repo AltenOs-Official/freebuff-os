@@ -1,0 +1,71 @@
+#!/usr/bin/python3
+"""Freebuff OS v0.1 shell.
+
+Loads the QML frontend and gives it one action: start the terminal. The shell is
+a normal window below the terminal; the session script waits for the ready file
+before it starts the terminal, so the terminal is always on top.
+
+The full shell (dashboard, widgets, notifications, settings, lock and login
+screens) does not exist yet. This is the first frontend.
+"""
+
+import os
+import subprocess
+import sys
+
+from PyQt6.QtCore import QObject, QTimer, QUrl, pyqtSlot
+from PyQt6.QtGui import QGuiApplication
+from PyQt6.QtQml import QQmlApplicationEngine
+
+QML = "/usr/share/freebuff/shell/main.qml"
+READY_NAME = "freebuff-shell.ready"
+
+
+class Shell(QObject):
+    """The actions the QML frontend can call."""
+
+    @pyqtSlot(str)
+    def launch(self, app):
+        commands = {"terminal": ["foot"]}
+        argv = commands.get(app)
+        if argv is None:
+            print("freebuff-shell: unknown application %r" % app, file=sys.stderr)
+            return
+        try:
+            subprocess.Popen(argv, close_fds=True)
+        except OSError as error:
+            print("freebuff-shell: cannot start %s: %s" % (argv[0], error),
+                  file=sys.stderr)
+
+
+def main():
+    app = QGuiApplication(sys.argv)
+    app.setApplicationName("Freebuff Shell")
+
+    engine = QQmlApplicationEngine()
+    shell = Shell()
+    engine.rootContext().setContextProperty("shell", shell)
+    engine.load(QUrl.fromLocalFile(QML))
+    if not engine.rootObjects():
+        print("freebuff-shell: QML did not load: %s" % QML, file=sys.stderr)
+        return 1
+
+    runtime = os.environ.get("XDG_RUNTIME_DIR", "/tmp")
+    ready = os.path.join(runtime, READY_NAME)
+
+    def mark_ready():
+        try:
+            with open(ready, "w", encoding="utf-8") as handle:
+                handle.write("ready\n")
+        except OSError as error:
+            print("freebuff-shell: cannot write %s: %s" % (ready, error),
+                  file=sys.stderr)
+
+    # The window is created by engine.load(); give the compositor a moment to
+    # map it before the session starts the terminal above it.
+    QTimer.singleShot(600, mark_ready)
+    return app.exec()
+
+
+if __name__ == "__main__":
+    sys.exit(main())
