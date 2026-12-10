@@ -85,22 +85,35 @@ done
 # windows, where Qt sends it as MOTIF hints, so the shell is tried on Xwayland
 # first. Each attempt waits for the ready file the shell writes after its window
 # is up, and the next attempt starts only when that file does not appear.
-display=
+#
+# The greeter keeps its own Xwayland, so /tmp/.X11-unix can hold more than one
+# socket and its X server has another cookie. Run #28 tried the first socket in
+# the directory and got "Invalid MIT-MAGIC-COOKIE-1 key" for every file. Only the
+# sockets owned by this user belong to this session.
 i=0
-while [ "$i" -lt 100 ] && [ -z "$display" ]; do
-	for sock in /tmp/.X11-unix/X*; do
-		if [ -S "$sock" ]; then
-			display=":${sock##*/X}"
-			break
-		fi
-	done
-	if [ -z "$display" ]; then
-		i=$((i + 1))
-		sleep 0.1
-	fi
+while [ "$i" -lt 100 ] && [ -z "$(ls /tmp/.X11-unix/X* 2>/dev/null)" ]; do
+	i=$((i + 1))
+	sleep 0.1
 done
 
-printf 'x11=%s\n' "${display:-none}" >>"$diag"
+printf 'kwin %s\n' "$(kwin_wayland --version 2>&1 | head -n 1)" >>"$diag"
+for sock in /tmp/.X11-unix/X*; do
+	if [ -S "$sock" ]; then
+		printf 'socket %s owner %s\n' "$sock" "$(stat -c %u "$sock" 2>/dev/null)" >>"$diag"
+	else
+		printf 'socket %s missing\n' "$sock" >>"$diag"
+	fi
+done
+for process in /proc/[0-9]*; do
+	cmd=$(tr '\0' ' ' <"$process/cmdline" 2>/dev/null) || continue
+	case "$cmd" in
+	*Xwayland*)
+		printf 'xwayland cmd %s\n' "$cmd" >>"$diag"
+		printf 'xwayland auth %s\n' \
+			"$(tr '\0' '\n' <"$process/environ" 2>/dev/null | sed -n 's/^XAUTHORITY=//p')" >>"$diag"
+		;;
+	esac
+done
 for candidate in "$auth" "$HOME/.Xauthority" "$XDG_RUNTIME_DIR"/xauth_* /tmp/xauth_*; do
 	if [ -e "$candidate" ]; then
 		printf 'auth %s %s\n' "$(stat -c '%a %s' "$candidate" 2>/dev/null)" \
@@ -134,42 +147,51 @@ note_attempt() {
 	: >"$shell_log"
 }
 
-# try_x11 <authority file or empty> <extra environment>
+# try_x11 <display> <authority file or empty> <extra environment>
 try_x11() {
 	rm -f "$ready"
-	if [ -n "$1" ]; then
-		XAUTHORITY="$1"
+	if [ -n "$2" ]; then
+		XAUTHORITY="$2"
 		export XAUTHORITY
 	else
 		unset XAUTHORITY
 	fi
 	# shellcheck disable=SC2086
-	env DISPLAY="$display" QT_QPA_PLATFORM=xcb $2 freebuff-shell \
+	env DISPLAY="$1" QT_QPA_PLATFORM=xcb $3 freebuff-shell \
 		>>"$shell_log" 2>&1 &
 	shell_pid=$!
 	if wait_ready 10; then
 		started=1
-		shell_path="x11${1:+:$1}"
+		shell_path="x11:$1"
 		return 0
 	fi
-	note_attempt "shell=x11 failed (authority ${1:-none})"
+	note_attempt "shell=x11 failed (display $1, authority ${2:-none})"
 	kill "$shell_pid" 2>/dev/null || true
 	return 1
 }
 
-if [ -n "$display" ]; then
+uid=$(id -u)
+for sock in /tmp/.X11-unix/X*; do
+	if [ "$started" -ne 0 ] || [ ! -S "$sock" ]; then
+		continue
+	fi
+	if [ "$(stat -c %u "$sock" 2>/dev/null)" != "$uid" ]; then
+		continue
+	fi
+	display=":${sock##*/X}"
+	printf 'trying display %s\n' "$display" >>"$diag"
 	for candidate in "$auth" "$HOME/.Xauthority" "$XDG_RUNTIME_DIR"/xauth_* /tmp/xauth_*; do
 		if [ "$started" -eq 0 ] && [ -e "$candidate" ]; then
-			try_x11 "$candidate" "" || true
+			try_x11 "$display" "$candidate" "" || true
 		fi
 	done
 	if [ "$started" -eq 0 ]; then
-		try_x11 "" "" || true
+		try_x11 "$display" "" "" || true
 	fi
 	if [ "$started" -eq 0 ]; then
-		try_x11 "$auth" "QT_QUICK_BACKEND=software LIBGL_ALWAYS_SOFTWARE=1" || true
+		try_x11 "$display" "$auth" "QT_QUICK_BACKEND=software LIBGL_ALWAYS_SOFTWARE=1" || true
 	fi
-fi
+done
 
 if [ "$started" -eq 0 ]; then
 	rm -f "$ready"
