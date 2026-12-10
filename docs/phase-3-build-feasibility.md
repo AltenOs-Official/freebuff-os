@@ -8,7 +8,7 @@ assumption - **can a Freebuff OS image be produced at $0 from a browser-only set
 Yes. A public GitHub repository with a standard `ubuntu-24.04` runner builds the
 Debian 13 live image in about eight minutes including its evidence test, free of
 charge, and the resulting ISO boots to a Wayland desktop session under both BIOS
-and UEFI in QEMU (run #21; the numbers are in
+and UEFI in QEMU (run #29; the numbers are in
 [`evidence/README.md`](evidence/README.md)). Nothing in
 the path costs money. What has **not** happened is a boot on real hardware, and the
 QEMU runs use TCG because hosted runners have no `/dev/kvm`.
@@ -38,8 +38,8 @@ The planning workspace (this cloud sandbox) was measured directly:
 
 ## Current build
 
-Run [#21](https://github.com/AltenOs-Official/freebuff-os/actions/runs/48410678241)
-of the public repository's `build-iso` workflow, commit `9c6fcb6`, is the current
+Run [#29](https://github.com/AltenOs-Official/freebuff-os/actions/runs/48468391024)
+of the public repository's `build-iso` workflow, commit `bd571e1`, is the current
 build. Its size, hash, package count, timings and boot results are in the run
 record, [`evidence/README.md`](evidence/README.md). This page records what the runs
 taught and what is still unverified.
@@ -96,6 +96,14 @@ the boot test below does.
 | #19 | green | Both firmwares PASS with 0 failures, the shell panel is recognised by the boot test, and the ISO is 564 packages. The title-bar rule was in `/etc/xdg/kwinrulesrc` only, and the frame still shows the decoration, so KWin did not apply it there. |
 | #20 | green | The session copies the rule to `$XDG_CONFIG_HOME/kwinrulesrc` before KWin starts, and a second rule matches the interpreter name. Both firmwares PASS; the title bar is still present. |
 | #21 | green | A third rule matches the window title `Freebuff Shell`, which the frame proves. Both firmwares PASS with 0 failures; the title bar is still present, so the rule is not the cause or KWin ignores `noborder`. The defect is open and cosmetic. |
+| #22 | red | The title-bar check read the light grey title text with OCR and passed a frame that still had a bar, and the UEFI test missed the greeter once. The check is now a pixel check: the mean brightness of the top-left 200x20 px must be at most 0.5. |
+| #23 | green | A KWin script that forces `noBorder` changed nothing, so neither a rule nor a script removes a Wayland decoration. The welcome card text is correct in both frames. |
+| #24 | red (on purpose) | Both tests failed the new pixel check with `mean brightness 0.936769`, which proves the check detects a real title bar. |
+| #25 | red | The shell moved to Xwayland and did not start at all: the session's two-second process check ran before the shell had tried to connect, so the Wayland fallback never ran. |
+| #26 | red | The X11 attempt reached an X server and was refused with "Authorization required, but no authorization protocol specified". The terminal showed the error, because the session prints its start-up diagnostic when the shell is not on Xwayland. |
+| #27 | red | The session wrote a cookie and gave it to KWin; the server rejected it with "Invalid MIT-MAGIC-COOKIE-1 key". |
+| #28 | red | Every candidate authority file failed with the same key error. The diagnostic listed two X sockets and showed that the session talked to the greeter's own Xwayland on `:0`. |
+| #29 | green | The session skips X sockets owned by another user and starts the shell on its own display. The title-bar check passes (top strip 0.126099), both firmwares PASS with 0 failures, and the ISO is 508,628,992 bytes, SHA-256 `4e38cc14`. |
 
 Problems found by inspecting the configuration before any run:
 
@@ -214,9 +222,9 @@ copy rule or the GRUB pattern is caught before an image exists.
    an installed system.
 7. A BIOS boot did not start the greeter once (run #14, attempt 1), and the
    journal of that boot was not captured. The failure is open, not explained.
-8. The shell window gets a KWin title bar. Rules matched by app_id, interpreter
-   name and window title, in the user config and `/etc/xdg`, did not remove it in
-   runs #18 to #21. The cause is not diagnosed. It is cosmetic.
+8. The shell runs on Xwayland (Decision 55), which removed the title bar in run
+   #29. The boot test does not measure which window is on top, so the terminal's
+   stacking above the shell is unverified.
 9. The shell is one slice: no dashboard, widgets, notifications, settings, lock or
    login screen, and the greeter and splash are still stock.
 
@@ -257,10 +265,9 @@ Ideas for the next milestones, not decisions. None of them is tested.
    since artifacts expire after 7 days and images are not committed.
 8. A size budget for the image: 485 MiB now, with Flatpak, firmware and the
    installer still to come.
-9. Diagnose the KWin title bar: log the shell window's app_id and the rules KWin
-   loaded (`kwin_wayland --replace` with debug output, or `qdbus org.kde.KWin
-   /KWin supportInformation`), then match on what KWin reports. The current three
-   rules were guesses, and the frame disproved all of them.
+9. ~~Diagnose the KWin title bar.~~ Done in run #29: KWin decorates Wayland
+   clients, and honours the frameless request on Xwayland (Decision 55). The test
+   now judges the frame by pixels, not by OCR.
 
 ## Cost
 
