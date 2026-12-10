@@ -20,6 +20,7 @@ Selected stack. Every choice is recorded in `docs/decisions/README.md`.
   never a full-screen application. v0.1 ships the first slice only: a QML surface
   hosted by PyQt6 with a top panel (product name, clock, date, Apps), a welcome card
   and a launcher with Terminal and About (Decision 54). The rest does not exist.
+  The shell runs on Xwayland, so KWin gives it no title bar (Decision 55).
 - **Session (target):** a systemd user session starting `kwin_wayland`, the shell,
   and the XDG desktop portals (`xdg-desktop-portal-kde`). v0.1 uses a POSIX `sh`
   script, `freebuff-session`, instead: it starts KWin, waits for the shell's ready
@@ -78,7 +79,7 @@ Five rules for the build keep the tiers from contradicting each other:
    install.
 
 Status: the image tier is the only one in v0.1, and the boot test exercises it
-(run #21). APT is present because Debian ships it. The store, Flatpak, our own
+(run #29). APT is present because Debian ships it. The store, Flatpak, our own
 packages and the gated manual flow do not exist yet, so the store and manual
 tiers are untested.
 

@@ -5,25 +5,26 @@ A Linux-based operating system with its own desktop environment, built on Debian
 **Status: v0.1 "Proof" boots with the first Freebuff shell.** The ISO builds in
 CI and boots in QEMU under both BIOS and UEFI: GRUB hands over to a Debian 13
 kernel, Plymouth paints a splash, SDDM offers the **Freebuff Desktop** session,
-`user`/`live` logs in, and the KWin session starts the Freebuff shell and a `foot`
-terminal on Wayland. Every claim below is either backed by a recorded boot test
-(run [#21](https://github.com/AltenOs-Official/freebuff-os/actions/runs/48410678241))
+`user`/`live` logs in, and the KWin session starts the Freebuff shell on Xwayland
+and a `foot` terminal on Wayland. Every claim below is either backed by a recorded boot test
+(run [#29](https://github.com/AltenOs-Official/freebuff-os/actions/runs/48468391024))
 or marked as untested.
 
 The shell is the first frontend: a QML surface hosted by PyQt6 with a top panel
 (product name, clock, date, Apps), a welcome card, and a launcher with Terminal and
 About. It is not the full desktop: dashboard, widgets, notifications, settings,
 lock and login screens do not exist. The greeter is still SDDM's stock `maui`
-theme, the splash is Plymouth's stock `spinfinity`, and the shell window keeps a
-KWin title bar (open defect, see [`docs/evidence/`](docs/evidence/)).
+theme, the splash is Plymouth's stock `spinfinity`, and the shell window has no title
+bar: the session runs the shell on Xwayland, where KWin honours the frameless
+request (Decision 55, see [`docs/evidence/`](docs/evidence/)).
 
 ## Boot verification
 
-Run [#21](https://github.com/AltenOs-Official/freebuff-os/actions/runs/48410678241)
-of the `build-iso` workflow, commit `9c6fcb6`, on a standard 4-vCPU
+Run [#29](https://github.com/AltenOs-Official/freebuff-os/actions/runs/48468391024)
+of the `build-iso` workflow, commit `bd571e1`, on a standard 4-vCPU
 `ubuntu-24.04` runner, built and booted the image. Both boot tests passed with zero
 failures. The image is 508,628,992 bytes (485.1 MiB), 564 packages, SHA-256
-`96cbd64a08f54109a4b1a9efc48eb6e16c6888161487281837e31be464d9173f`.
+`4e38cc141078c4c0ae7eec2ba86e43d65b1f6ba8f2193f85123afc3369f4d5d8`.
 
 The size, SHA-256, package count, timings and named frames are in the single run
 record, [`docs/evidence/`](docs/evidence/). Before the image is built, the same job
@@ -34,7 +35,9 @@ every BIOS boot since has reached the greeter; run #18's BIOS test failed only o
 its OCR reading of `wayland`. The cause of the run #14 miss is not diagnosed.
 
 Both boot tests prove: the SDDM greeter rendered with the Freebuff Desktop session
-selected; the Freebuff shell panel rendered; `user`/`live` logged in; a typed
+selected; the Freebuff shell panel rendered with no title bar (the top-left
+200x20 px of the frame is the dark panel, mean brightness 0.126, where a title bar
+measured 0.937); `user`/`live` logged in; a typed
 `echo freebuff_boot_ok` ran in the session; `uname -r` printed
 `6.12.121+deb13-amd64`; `/etc/os-release` printed Debian 13 "trixie";
 `echo $XDG_SESSION_TYPE` printed `wayland`; a bright, text-free frame appeared
@@ -55,7 +58,7 @@ that touches `build/**`, `scripts/**` or the workflow.
 
 | Path | Contents |
 |---|---|
-| `docs/decisions/` | The canonical decision record (Decisions 1-54) with statuses |
+| `docs/decisions/` | The canonical decision record (Decisions 1-55) with statuses |
 | `docs/architecture.md` | The selected stack and why each component was chosen |
 | `docs/phase-3-build-feasibility.md` | What was measured, what was fixed, and what is still unverified |
 | `docs/evidence/` | Run record, PASS criteria and boot-test summaries for the current run |
