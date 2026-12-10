@@ -5,14 +5,14 @@
 # is the file KWin reads first. The rule groups below must stay identical to
 # the ones in that file.
 #
-# The rules alone did not remove the title bar (runs #18 to #21). The KWin
-# script freebuff-noborder is the other mechanism; see that file's comment.
+# The frameless request that Qt sends from the X11 shell is what removes the
+# title bar; these rules are the second mechanism. See that file's comment.
 [General]
 count=3
 rules=1,2,3
 
 [1]
-Description=Freebuff shell has no title bar (app_id)
+Description=Freebuff shell has no title bar (WM_CLASS)
 noborder=true
 noborderrule=2
 wmclass=freebuff-shell

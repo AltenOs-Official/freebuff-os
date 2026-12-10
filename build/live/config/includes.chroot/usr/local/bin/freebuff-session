@@ -12,38 +12,19 @@ export XDG_CURRENT_DESKTOP=Freebuff
 export QT_QPA_PLATFORM=wayland
 export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
 export XDG_CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
-export XDG_DATA_HOME="${XDG_DATA_HOME:-$HOME/.local/share}"
 
 # KWin reads the user rule file first. Install the shell's no-title-bar rule
-# there. The rule alone did not work in runs #18 to #21 (the shell window kept a
-# "Freebuff Shell" title bar), so it is only the second mechanism: the KWin
-# script freebuff-noborder below forces noBorder on the shell window in KWin's
-# own window model, where the desktop surface is invisible to rule matching.
+# there before KWin starts.
 mkdir -p "$XDG_CONFIG_HOME"
 cp /usr/share/freebuff/kwinrulesrc "$XDG_CONFIG_HOME/kwinrulesrc" 2>/dev/null || \
 	echo "freebuff-session: cannot install the KWin rule file" >&2
-
-# KWin loads the scripts that kwinrc enables when it starts, so the key has to be
-# in the file before kwin_wayland runs.
-if ! grep -qs 'freebuff-noborderEnabled=true' "$XDG_CONFIG_HOME/kwinrc"; then
-	printf '[Plugins]\nfreebuff-noborderEnabled=true\n' >>"$XDG_CONFIG_HOME/kwinrc"
-fi
-
-# KWin scans /usr/share/kwin/scripts as its global script location. The same
-# package in the user directory is a second place KWin looks.
-mkdir -p "$XDG_DATA_HOME/kwin/scripts"
-rm -rf "$XDG_DATA_HOME/kwin/scripts/freebuff-noborder"
-cp -a /usr/share/kwin/scripts/freebuff-noborder \
-	"$XDG_DATA_HOME/kwin/scripts/freebuff-noborder" 2>/dev/null || \
-	echo "freebuff-session: cannot copy the KWin script" >&2
 
 # A socket left by an earlier session would make the wait below succeed early.
 rm -f "${XDG_RUNTIME_DIR}/freebuff"
 # A ready file left by an earlier session would start the terminal too early.
 rm -f "${XDG_RUNTIME_DIR}/freebuff-shell.ready"
 
-# The script logs one line per matching window through print(), and KWin writes
-# that to stderr. Keep it: it is the only record of what the script saw.
+# The compositor log holds the Xwayland start-up lines; keep it for diagnosis.
 kwin_wayland --xwayland --socket freebuff \
 	>"${XDG_RUNTIME_DIR}/freebuff-kwin.log" 2>&1 &
 kwin_pid=$!
@@ -60,8 +41,43 @@ while [ ! -S "${XDG_RUNTIME_DIR}/freebuff" ]; do
 	kill -0 "$kwin_pid" 2>/dev/null || exit 1
 done
 
-WAYLAND_DISPLAY=freebuff freebuff-shell &
+# The shell must not have a title bar. KWin 6 draws a server-side decoration for
+# Wayland clients and kept it in runs #18 to #23, with a noborder rule and with a
+# KWin script that forces noBorder. KWin honours the frameless request for X11
+# windows, where Qt sends it as MOTIF hints, so the shell runs on Xwayland.
+display=
+i=0
+while [ "$i" -lt 100 ] && [ -z "$display" ]; do
+	for sock in /tmp/.X11-unix/X*; do
+		if [ -S "$sock" ]; then
+			display=":${sock##*/X}"
+			break
+		fi
+	done
+	if [ -z "$display" ]; then
+		i=$((i + 1))
+		sleep 0.1
+	fi
+done
+
+if [ -n "$display" ]; then
+	DISPLAY="$display" QT_QPA_PLATFORM=xcb freebuff-shell &
+else
+	echo "freebuff-session: no Xwayland socket; the shell starts on Wayland" >&2
+	WAYLAND_DISPLAY=freebuff freebuff-shell &
+fi
 shell_pid=$!
+
+# An X11 shell without the Qt xcb plugin exits at once. Do not leave the screen
+# empty: start the Wayland shell instead, which is decorated but usable.
+if [ -n "$display" ]; then
+	sleep 2
+	if ! kill -0 "$shell_pid" 2>/dev/null; then
+		echo "freebuff-session: the X11 shell exited; starting it on Wayland" >&2
+		WAYLAND_DISPLAY=freebuff freebuff-shell &
+		shell_pid=$!
+	fi
+fi
 
 # Wait for the shell window before the terminal. Without this wait the terminal
 # can map first and the shell window can cover it.

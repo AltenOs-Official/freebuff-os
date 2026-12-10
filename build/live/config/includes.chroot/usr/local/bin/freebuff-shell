@@ -40,8 +40,10 @@ class Shell(QObject):
 
 def main():
     app = QGuiApplication(sys.argv)
-    app.setApplicationName("Freebuff Shell")
-    # KWin matches its no-title-bar rule on this app_id.
+    # app_id on Wayland and WM_CLASS on X11. The KWin rule and the window title
+    # both name the same window, so a rule match does not depend on the title.
+    app.setApplicationName("freebuff-shell")
+    app.setApplicationDisplayName("Freebuff Shell")
     app.setDesktopFileName("freebuff-shell")
 
     engine = QQmlApplicationEngine()

@@ -1,29 +1,26 @@
 # KWin window rules for Freebuff OS v0.1.
 #
-# The shell is a desktop surface, not an application window. Qt asks for a
-# frameless window, but KWin drew server-side decorations for it in runs #18,
-# #19, #20 and #21: the panel sat 30 px down under a "Freebuff Shell" title bar.
+# The shell is a desktop surface, not an application window, so it must have no
+# title bar. freebuff-session starts it on Xwayland: KWin 6 draws a server-side
+# decoration for Wayland clients and kept that decoration in runs #18 to #23,
+# with these rules and with a KWin script that forced noBorder. For an X11
+# window KWin honours the frameless request that Qt sends as MOTIF hints.
 #
-# These rules did not remove it (runs #18 to #21), so freebuff-session also
-# enables the KWin script freebuff-noborder in kwinrc before KWin starts; that
-# script sets noBorder on the window in KWin's own window model. Run #22 is the
-# first boot test that checks the result, so the script is not called working
-# until that run passes.
-#
-# Three rules, because the property KWin matches on is not certain:
-#   1. the app_id from QGuiApplication.setDesktopFileName();
-#   2. the interpreter name, if Qt ignores the desktop file name;
+# These rules are the second mechanism for the same X11 window. Three rules,
+# because the property KWin matches on is not certain:
+#   1. the WM_CLASS from QGuiApplication.setApplicationName();
+#   2. the interpreter name, if Qt ignores the application name;
 #   3. the window title, which the run #20 screenshot proves.
 # All three remove the border only for the shell; foot matches none of them.
 #
 # freebuff-session copies this file to $XDG_CONFIG_HOME/kwinrulesrc before KWin
-# starts. /etc/xdg/kwinrulesrc carries the same content as a fallback.
+# starts. /etc/xdg/kwinrulesrc carries the same rule groups as a fallback.
 [General]
 count=3
 rules=1,2,3
 
 [1]
-Description=Freebuff shell has no title bar (app_id)
+Description=Freebuff shell has no title bar (WM_CLASS)
 noborder=true
 noborderrule=2
 wmclass=freebuff-shell
