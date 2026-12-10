@@ -433,14 +433,12 @@ fi
 # The session script starts the shell before the terminal and waits for its
 # ready file, so the panel is on screen when the commands run.
 shell_ok=0
-shell_text=
 if [ "$left_login" -eq 1 ]; then
 	shell_deadline=$(( $(date +%s) + 60 ))
 	while :; do
 		if capture; then
 			if printf '%s' "$cur" | grep -qE 'freebuff[[:space:]]*[o0]s'; then
 				shell_ok=1
-				shell_text=$cur
 				keep_frame "$cur_frame" 08-shell || fail "could not keep 08-shell.png from $cur_frame"
 				break
 			fi
@@ -451,13 +449,25 @@ if [ "$left_login" -eq 1 ]; then
 fi
 if [ "$shell_ok" -eq 1 ]; then
 	pass "Freebuff shell panel rendered (Freebuff OS text recognised)"
-	# The window title bar reads "Freebuff Shell"; nothing else on the shell does,
-	# because the panel says "Freebuff OS". A frame that carries both strings is a
-	# shell with a window decoration: the defect runs #18 to #21 recorded.
-	if printf '%s' "$shell_text" | grep -qE 'freebuff[[:space:]]*shell'; then
-		fail "shell window has a KWin title bar (the frame reads 'Freebuff Shell')"
+	# The shell must cover the screen. A KWin title bar is a light Breeze band at
+	# the top of the frame; the panel under it is dark. Measured on run #22, the
+	# band is 0.937 and the dark panel 0.195, so the mean of a 200x20 patch at the
+	# top left separates them. OCR cannot: tesseract dropped the light grey title
+	# text on every frame from runs #18 to #22, so an OCR check passed an image
+	# with the bar. This is a brightness proxy, not a pixel match: a dark window
+	# decoration in a future theme would pass it wrongly.
+	top_bar=
+	if [ -f "$out/08-shell.png" ]; then
+		top_bar=$(convert "$out/08-shell.png" -crop 200x20+0+0 -colorspace Gray \
+			-format '%[fx:mean]' info: 2>/dev/null || true)
+	fi
+	case "$top_bar" in '' | *[!0-9.]*) top_bar= ;; esac
+	if [ -z "$top_bar" ]; then
+		fail "could not measure the top of 08-shell.png, so the title bar is not judged"
+	elif awk -v b="$top_bar" 'BEGIN { exit !(b > 0.5) }'; then
+		fail "shell window has a KWin title bar (top of the frame is light: mean brightness $top_bar)"
 	else
-		pass "shell window has no title bar (no 'Freebuff Shell' text on the frame)"
+		pass "shell window has no title bar (top of the frame is the dark panel: mean brightness $top_bar)"
 	fi
 else
 	fail "Freebuff shell panel not recognised within 60s of login"

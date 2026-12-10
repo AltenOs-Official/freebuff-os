@@ -74,12 +74,17 @@ esac
 exit 0
 STUB
 
-# Copy a PPM to PNG; answer the brightness probe with STUB_BRIGHT.
+# Copy a PPM to PNG. A crop answers with STUB_TOP (the top-of-frame probe),
+# any other -format call with STUB_BRIGHT (the splash probe).
 cat >"$work/bin/convert" <<'STUB'
 #!/bin/bash
 src=$1
 shift
-for a in "$@"; do [ "$a" = "-format" ] && { printf '%s' "${STUB_BRIGHT:-0.5}"; exit 0; }; done
+for a in "$@"; do
+	[ "$a" = "-crop" ] && { printf '%s' "${STUB_TOP:-0.19}"; exit 0; }
+	[ "$a" = "-format" ] && { printf '%s' "${STUB_BRIGHT:-0.5}"; exit 0; }
+
+done
 cp "$src" "${!#}"
 STUB
 
@@ -112,7 +117,7 @@ printf '%s' 'Debian GNU/Linux 13 (trixie) amd64 options, omd-1ine' >"$work/uefi-
 printf '%s' 'BdsDxe: loading Boot0001 "UEFI QEMU DVD-ROM" from PciRoot' >"$work/firmware-002"
 
 run_case() {
-	local name=$1 mode=${2:-}
+	local name=$1 mode=${2:-} top
 	local dir=$work/$name
 	mkdir -p "$dir/out" "$dir/plan" "$dir/state"
 	cp "$work/base/"* "$dir/plan/"
@@ -132,15 +137,21 @@ run_case() {
 			ln -s "$work/does-not-exist" "$dir/out/07-splash.png"
 			;;
 		blocked) mkdir -p "$dir/out/00-grub.png" ;;
-		titlebar) printf '%s' 'Freebuff Shell Freebuff OS v0.1 Tue 9 Dec 17:20 Apps' >"$dir/plan/006" ;;
+	esac
+	# The top-of-frame probe: a dark panel by default, the light title bar in the
+	# titlebar case, and an unreadable value in the nomeasure case.
+	case "$mode" in
+		titlebar) top=0.94 ;;
+		nomeasure) top=bad ;;
+		*) top=0.19 ;;
 	esac
 	PATH="$work/bin:$PATH" STUB_STATE="$dir/state" STUB_PLAN="$dir/plan" \
-		STUB_BRIGHT=0.5 bash "$harness" "$dir/fake.iso" bios "$dir/out" \
+		STUB_BRIGHT=0.5 STUB_TOP="$top" bash "$harness" "$dir/fake.iso" bios "$dir/out" \
 		>"$dir/run.log" 2>&1
 	echo $? >"$dir/exit"
 }
 
-# Seven scenarios, each with its own output directory and frame counter.
+# Eight scenarios, each with its own output directory and frame counter.
 run_case happy &
 run_case stale stale &
 run_case dangling dangling &
@@ -148,6 +159,7 @@ run_case uefi uefi &
 run_case nomatch nomatch &
 run_case blocked blocked &
 run_case titlebar titlebar &
+run_case nomeasure nomeasure &
 wait
 
 bad=0
@@ -201,11 +213,16 @@ check "exit 2" '[ "$(cat $E/blocked/exit)" = 2 ]'
 check "explains the stale evidence" 'grep -q "cannot remove stale evidence" $E/blocked/run.log'
 check "QEMU never started" '! grep -q "QEMU started" $E/blocked/run.log'
 
-echo "== a shell frame that carries the window title fails the run =="
+echo "== a light band at the top of the shell frame fails the run =="
 check "exit 1" '[ "$(cat $E/titlebar/exit)" = 1 ]'
 check "FAIL names the title bar" 'grep -q "FAIL shell window has a KWin title bar" $E/titlebar/out/summary.txt'
 check "the panel still counts as rendered" 'grep -q "PASS Freebuff shell panel rendered" $E/titlebar/out/summary.txt'
 check "result is FAIL" 'grep -q "result: \*\*FAIL\*\*" $E/titlebar/out/summary.txt'
+
+echo "== a top that cannot be measured is a failure, not a pass =="
+check "exit 1" '[ "$(cat $E/nomeasure/exit)" = 1 ]'
+check "FAIL says the title bar was not judged" 'grep -q "FAIL could not measure the top of 08-shell.png" $E/nomeasure/out/summary.txt'
+check "result is FAIL" 'grep -q "result: \*\*FAIL\*\*" $E/nomeasure/out/summary.txt'
 
 echo "== result: $([ $bad -eq 0 ] && echo ALL-OK || echo SOME-FAILED) =="
 exit $bad
