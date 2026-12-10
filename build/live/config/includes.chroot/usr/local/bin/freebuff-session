@@ -16,6 +16,7 @@ export XDG_CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
 ready="${XDG_RUNTIME_DIR}/freebuff-shell.ready"
 shell_log="${XDG_RUNTIME_DIR}/freebuff-shell.log"
 diag=/tmp/freebuff-diag
+auth="${XDG_RUNTIME_DIR}/xauth_freebuff"
 
 # KWin reads the user rule file first. Install the shell's no-title-bar rule
 # there before KWin starts.
@@ -23,13 +24,45 @@ mkdir -p "$XDG_CONFIG_HOME"
 cp /usr/share/freebuff/kwinrulesrc "$XDG_CONFIG_HOME/kwinrulesrc" 2>/dev/null || \
 	echo "freebuff-session: cannot install the KWin rule file" >&2
 
+# The shell runs on Xwayland, so it needs an X cookie. KWin passes -auth to
+# Xwayland only when it is given --xwayland-xauthority, and run #26 showed that
+# Xwayland otherwise refuses the connection with "Authorization required". Write
+# one cookie for any display and hand the same file to KWin and to the shell.
+python3 - "$auth" <<'PY'
+import os
+import socket
+import struct
+import sys
+
+cookie = os.urandom(16)
+name = b"MIT-MAGIC-COOKIE-1"
+host = socket.gethostname().encode()
+
+
+def entry(family, address):
+    out = struct.pack(">H", family)
+    out += struct.pack(">H", len(address)) + address
+    out += struct.pack(">H", 0)
+    out += struct.pack(">H", len(name)) + name
+    out += struct.pack(">H", len(cookie)) + cookie
+    return out
+
+
+# 65535 is FamilyWild: the entry matches any display and any address.
+with open(sys.argv[1], "wb") as handle:
+    handle.write(entry(65535, b""))
+    handle.write(entry(256, host))
+os.chmod(sys.argv[1], 0o600)
+PY
+export XAUTHORITY="$auth"
+
 # A socket left by an earlier session would make the wait below succeed early.
 rm -f "${XDG_RUNTIME_DIR}/freebuff" "$ready"
 : >"$shell_log"
 : >"$diag"
 
 # The compositor log holds the Xwayland start-up lines; keep it for diagnosis.
-kwin_wayland --xwayland --socket freebuff \
+kwin_wayland --xwayland --xwayland-xauthority "$auth" --socket freebuff \
 	>"${XDG_RUNTIME_DIR}/freebuff-kwin.log" 2>&1 &
 kwin_pid=$!
 
@@ -49,10 +82,8 @@ done
 # Wayland clients and kept it in runs #18 to #23, with a noborder rule and with a
 # KWin script that forces noBorder. KWin honours the frameless request for X11
 # windows, where Qt sends it as MOTIF hints, so the shell is tried on Xwayland
-# first. Run #25 showed no shell at all: a sibling process needs the compositor's
-# Xauthority file, and the X11 path needs a GL context. Each attempt below waits
-# for the ready file the shell writes after its window is up, and the next
-# attempt starts only when that file does not appear.
+# first. Each attempt waits for the ready file the shell writes after its window
+# is up, and the next attempt starts only when that file does not appear.
 display=
 i=0
 while [ "$i" -lt 100 ] && [ -z "$display" ]; do
@@ -68,23 +99,11 @@ while [ "$i" -lt 100 ] && [ -z "$display" ]; do
 	fi
 done
 
-if [ -n "$display" ]; then
-	# KWin starts Xwayland with an authority file that only its own children
-	# inherit. A shell started here has to be given the same file.
-	for auth in "$XDG_RUNTIME_DIR"/xauth_*; do
-		if [ -f "$auth" ]; then
-			XAUTHORITY="$auth"
-			export XAUTHORITY
-			break
-		fi
-	done
-	printf 'x11=%s xauth=%s\n' "$display" "${XAUTHORITY:-none}" >>"$diag"
-else
-	printf 'x11=none\n' >>"$diag"
-fi
+printf 'x11=%s\n' "${display:-none}" >>"$diag"
 
 shell_pid=
 started=0
+shell_path=none
 
 # wait_ready <half seconds>: 0 when the shell wrote its ready file.
 wait_ready() {
@@ -115,7 +134,7 @@ if [ -n "$display" ]; then
 	shell_pid=$!
 	if wait_ready 50; then
 		started=1
-		printf 'shell=x11\n' >>"$diag"
+		shell_path=x11
 	else
 		note_attempt 'shell=x11 failed'
 		kill "$shell_pid" 2>/dev/null || true
@@ -129,7 +148,7 @@ if [ "$started" -eq 0 ] && [ -n "$display" ]; then
 	shell_pid=$!
 	if wait_ready 50; then
 		started=1
-		printf 'shell=x11-software\n' >>"$diag"
+		shell_path=x11-software
 	else
 		note_attempt 'shell=x11-software failed'
 		kill "$shell_pid" 2>/dev/null || true
@@ -142,7 +161,7 @@ if [ "$started" -eq 0 ]; then
 	shell_pid=$!
 	if wait_ready 50; then
 		started=1
-		printf 'shell=wayland\n' >>"$diag"
+		shell_path=wayland
 	else
 		note_attempt 'shell=wayland failed'
 	fi
@@ -164,7 +183,15 @@ while [ ! -f "$ready" ]; do
 	}
 done
 
-# The diagnostic is temporary: it shows which shell start-up path worked, and
-# why the others did not, on the terminal's first screen.
-WAYLAND_DISPLAY=freebuff foot sh -c 'cat /tmp/freebuff-diag 2>/dev/null; exec sh -i' &
+# A shell that did not start on Xwayland keeps its title bar. Show why in the
+# terminal, so the next boot test says what failed instead of only that the bar
+# is there. A shell on Xwayland gets a plain terminal.
+case "$shell_path" in
+	x11 | x11-software)
+		WAYLAND_DISPLAY=freebuff foot &
+		;;
+	*)
+		WAYLAND_DISPLAY=freebuff foot sh -c 'cat /tmp/freebuff-diag 2>/dev/null; exec sh -i' &
+		;;
+esac
 wait "$kwin_pid"
