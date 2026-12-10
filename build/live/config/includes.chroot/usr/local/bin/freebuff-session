@@ -25,9 +25,11 @@ cp /usr/share/freebuff/kwinrulesrc "$XDG_CONFIG_HOME/kwinrulesrc" 2>/dev/null ||
 	echo "freebuff-session: cannot install the KWin rule file" >&2
 
 # The shell runs on Xwayland, so it needs an X cookie. KWin passes -auth to
-# Xwayland only when it is given --xwayland-xauthority, and run #26 showed that
-# Xwayland otherwise refuses the connection with "Authorization required". Write
-# one cookie for any display and hand the same file to KWin and to the shell.
+# Xwayland only when it is given --xwayland-xauthority; run #26 showed that
+# Xwayland otherwise refuses the connection with "Authorization required", and
+# run #27 showed that a cookie written here is not the one Xwayland uses. Write
+# one cookie for any display, hand it to KWin, and also try the files Xwayland
+# may have written itself.
 python3 - "$auth" <<'PY'
 import os
 import socket
@@ -54,7 +56,6 @@ with open(sys.argv[1], "wb") as handle:
     handle.write(entry(256, host))
 os.chmod(sys.argv[1], 0o600)
 PY
-export XAUTHORITY="$auth"
 
 # A socket left by an earlier session would make the wait below succeed early.
 rm -f "${XDG_RUNTIME_DIR}/freebuff" "$ready"
@@ -100,6 +101,12 @@ while [ "$i" -lt 100 ] && [ -z "$display" ]; do
 done
 
 printf 'x11=%s\n' "${display:-none}" >>"$diag"
+for candidate in "$auth" "$HOME/.Xauthority" "$XDG_RUNTIME_DIR"/xauth_* /tmp/xauth_*; do
+	if [ -e "$candidate" ]; then
+		printf 'auth %s %s\n' "$(stat -c '%a %s' "$candidate" 2>/dev/null)" \
+			"$candidate" >>"$diag"
+	fi
+done
 
 shell_pid=
 started=0
@@ -127,36 +134,46 @@ note_attempt() {
 	: >"$shell_log"
 }
 
-if [ -n "$display" ]; then
+# try_x11 <authority file or empty> <extra environment>
+try_x11() {
 	rm -f "$ready"
-	DISPLAY="$display" QT_QPA_PLATFORM=xcb freebuff-shell \
+	if [ -n "$1" ]; then
+		XAUTHORITY="$1"
+		export XAUTHORITY
+	else
+		unset XAUTHORITY
+	fi
+	# shellcheck disable=SC2086
+	env DISPLAY="$display" QT_QPA_PLATFORM=xcb $2 freebuff-shell \
 		>>"$shell_log" 2>&1 &
 	shell_pid=$!
-	if wait_ready 50; then
+	if wait_ready 10; then
 		started=1
-		shell_path=x11
-	else
-		note_attempt 'shell=x11 failed'
-		kill "$shell_pid" 2>/dev/null || true
+		shell_path="x11${1:+:$1}"
+		return 0
 	fi
-fi
+	note_attempt "shell=x11 failed (authority ${1:-none})"
+	kill "$shell_pid" 2>/dev/null || true
+	return 1
+}
 
-if [ "$started" -eq 0 ] && [ -n "$display" ]; then
-	rm -f "$ready"
-	DISPLAY="$display" QT_QPA_PLATFORM=xcb QT_QUICK_BACKEND=software \
-		LIBGL_ALWAYS_SOFTWARE=1 freebuff-shell >>"$shell_log" 2>&1 &
-	shell_pid=$!
-	if wait_ready 50; then
-		started=1
-		shell_path=x11-software
-	else
-		note_attempt 'shell=x11-software failed'
-		kill "$shell_pid" 2>/dev/null || true
+if [ -n "$display" ]; then
+	for candidate in "$auth" "$HOME/.Xauthority" "$XDG_RUNTIME_DIR"/xauth_* /tmp/xauth_*; do
+		if [ "$started" -eq 0 ] && [ -e "$candidate" ]; then
+			try_x11 "$candidate" "" || true
+		fi
+	done
+	if [ "$started" -eq 0 ]; then
+		try_x11 "" "" || true
+	fi
+	if [ "$started" -eq 0 ]; then
+		try_x11 "$auth" "QT_QUICK_BACKEND=software LIBGL_ALWAYS_SOFTWARE=1" || true
 	fi
 fi
 
 if [ "$started" -eq 0 ]; then
 	rm -f "$ready"
+	unset XAUTHORITY
 	WAYLAND_DISPLAY=freebuff freebuff-shell >>"$shell_log" 2>&1 &
 	shell_pid=$!
 	if wait_ready 50; then
@@ -187,7 +204,7 @@ done
 # terminal, so the next boot test says what failed instead of only that the bar
 # is there. A shell on Xwayland gets a plain terminal.
 case "$shell_path" in
-	x11 | x11-software)
+	x11*)
 		WAYLAND_DISPLAY=freebuff foot &
 		;;
 	*)
