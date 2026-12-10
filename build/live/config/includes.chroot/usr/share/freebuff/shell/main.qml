@@ -207,7 +207,9 @@ Window {
                 }
                 Text {
                     width: parent.width
-                    text: "Open the launcher to start the terminal."
+                    // The session starts foot after the shell is ready, so this
+                    // states what the boot test proves: the terminal is there.
+                    text: "The terminal starts by itself."
                     color: "#8fa0c8"
                     font.family: "DejaVu Sans"
                     font.pixelSize: 13

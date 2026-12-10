@@ -11,23 +11,41 @@ export XDG_SESSION_TYPE=wayland
 export XDG_CURRENT_DESKTOP=Freebuff
 export QT_QPA_PLATFORM=wayland
 export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+export XDG_CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
+export XDG_DATA_HOME="${XDG_DATA_HOME:-$HOME/.local/share}"
 
 # KWin reads the user rule file first. Install the shell's no-title-bar rule
-# there, so the desktop surface gets no window decoration (runs #18 and #19
-# still showed a title bar with the rule only in /etc/xdg).
-config_home="${XDG_CONFIG_HOME:-$HOME/.config}"
-mkdir -p "$config_home"
-if [ ! -f "$config_home/kwinrulesrc" ]; then
-	cp /usr/share/freebuff/kwinrulesrc "$config_home/kwinrulesrc" 2>/dev/null || \
-		echo "freebuff-session: cannot install the KWin rule file" >&2
+# there. The rule alone did not work in runs #18 to #21 (the shell window kept a
+# "Freebuff Shell" title bar), so it is only the second mechanism: the KWin
+# script freebuff-noborder below forces noBorder on the shell window in KWin's
+# own window model, where the desktop surface is invisible to rule matching.
+mkdir -p "$XDG_CONFIG_HOME"
+cp /usr/share/freebuff/kwinrulesrc "$XDG_CONFIG_HOME/kwinrulesrc" 2>/dev/null || \
+	echo "freebuff-session: cannot install the KWin rule file" >&2
+
+# KWin loads the scripts that kwinrc enables when it starts, so the key has to be
+# in the file before kwin_wayland runs.
+if ! grep -qs 'freebuff-noborderEnabled=true' "$XDG_CONFIG_HOME/kwinrc"; then
+	printf '[Plugins]\nfreebuff-noborderEnabled=true\n' >>"$XDG_CONFIG_HOME/kwinrc"
 fi
+
+# KWin scans /usr/share/kwin/scripts as its global script location. The same
+# package in the user directory is a second place KWin looks.
+mkdir -p "$XDG_DATA_HOME/kwin/scripts"
+rm -rf "$XDG_DATA_HOME/kwin/scripts/freebuff-noborder"
+cp -a /usr/share/kwin/scripts/freebuff-noborder \
+	"$XDG_DATA_HOME/kwin/scripts/freebuff-noborder" 2>/dev/null || \
+	echo "freebuff-session: cannot copy the KWin script" >&2
 
 # A socket left by an earlier session would make the wait below succeed early.
 rm -f "${XDG_RUNTIME_DIR}/freebuff"
 # A ready file left by an earlier session would start the terminal too early.
 rm -f "${XDG_RUNTIME_DIR}/freebuff-shell.ready"
 
-kwin_wayland --xwayland --socket freebuff &
+# The script logs one line per matching window through print(), and KWin writes
+# that to stderr. Keep it: it is the only record of what the script saw.
+kwin_wayland --xwayland --socket freebuff \
+	>"${XDG_RUNTIME_DIR}/freebuff-kwin.log" 2>&1 &
 kwin_pid=$!
 
 i=0

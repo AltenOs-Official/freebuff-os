@@ -2,7 +2,13 @@
 #
 # The shell is a desktop surface, not an application window. Qt asks for a
 # frameless window, but KWin drew server-side decorations for it in runs #18,
-# #19 and #20: the panel sat 30 px down under a "Freebuff Shell" title bar.
+# #19, #20 and #21: the panel sat 30 px down under a "Freebuff Shell" title bar.
+#
+# These rules did not remove it (runs #18 to #21), so freebuff-session also
+# enables the KWin script freebuff-noborder in kwinrc before KWin starts; that
+# script sets noBorder on the window in KWin's own window model. Run #22 is the
+# first boot test that checks the result, so the script is not called working
+# until that run passes.
 #
 # Three rules, because the property KWin matches on is not certain:
 #   1. the app_id from QGuiApplication.setDesktopFileName();
