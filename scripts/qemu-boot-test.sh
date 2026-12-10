@@ -66,8 +66,8 @@ sample=${SAMPLE_SECONDS:-10}
 mon=$out/monitor.sock
 log=$out/frames.log
 summary=$out/summary.txt
-: >"$log"
-: >"$summary"
+:>"$log"
+:>"$summary"
 
 # Remove evidence names left by an earlier run. A copy that fails must not be
 # satisfied by a file this run did not write, and the summary must never name a
@@ -433,12 +433,14 @@ fi
 # The session script starts the shell before the terminal and waits for its
 # ready file, so the panel is on screen when the commands run.
 shell_ok=0
+shell_text=
 if [ "$left_login" -eq 1 ]; then
 	shell_deadline=$(( $(date +%s) + 60 ))
 	while :; do
 		if capture; then
 			if printf '%s' "$cur" | grep -qE 'freebuff[[:space:]]*[o0]s'; then
 				shell_ok=1
+				shell_text=$cur
 				keep_frame "$cur_frame" 08-shell || fail "could not keep 08-shell.png from $cur_frame"
 				break
 			fi
@@ -449,6 +451,14 @@ if [ "$left_login" -eq 1 ]; then
 fi
 if [ "$shell_ok" -eq 1 ]; then
 	pass "Freebuff shell panel rendered (Freebuff OS text recognised)"
+	# The window title bar reads "Freebuff Shell"; nothing else on the shell does,
+	# because the panel says "Freebuff OS". A frame that carries both strings is a
+	# shell with a window decoration: the defect runs #18 to #21 recorded.
+	if printf '%s' "$shell_text" | grep -qE 'freebuff[[:space:]]*shell'; then
+		fail "shell window has a KWin title bar (the frame reads 'Freebuff Shell')"
+	else
+		pass "shell window has no title bar (no 'Freebuff Shell' text on the frame)"
+	fi
 else
 	fail "Freebuff shell panel not recognised within 60s of login"
 fi

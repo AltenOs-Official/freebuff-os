@@ -132,6 +132,7 @@ run_case() {
 			ln -s "$work/does-not-exist" "$dir/out/07-splash.png"
 			;;
 		blocked) mkdir -p "$dir/out/00-grub.png" ;;
+		titlebar) printf '%s' 'Freebuff Shell Freebuff OS v0.1 Tue 9 Dec 17:20 Apps' >"$dir/plan/006" ;;
 	esac
 	PATH="$work/bin:$PATH" STUB_STATE="$dir/state" STUB_PLAN="$dir/plan" \
 		STUB_BRIGHT=0.5 bash "$harness" "$dir/fake.iso" bios "$dir/out" \
@@ -139,13 +140,14 @@ run_case() {
 	echo $? >"$dir/exit"
 }
 
-# Six scenarios, each with its own output directory and frame counter.
+# Seven scenarios, each with its own output directory and frame counter.
 run_case happy &
 run_case stale stale &
 run_case dangling dangling &
 run_case uefi uefi &
 run_case nomatch nomatch &
 run_case blocked blocked &
+run_case titlebar titlebar &
 wait
 
 bad=0
@@ -168,6 +170,7 @@ check "07-splash = frame-003" 'cmp -s $E/happy/out/07-splash.png $E/happy/out/fr
 check "02-after-login-1 = frame-005" 'cmp -s $E/happy/out/02-after-login-1.png $E/happy/out/frames/frame-005.png'
 check "08-shell = frame-006" 'cmp -s $E/happy/out/08-shell.png $E/happy/out/frames/frame-006.png'
 check "shell check passed" 'grep -q "PASS Freebuff shell panel rendered" $E/happy/out/summary.txt'
+check "no title bar check passed" 'grep -q "PASS shell window has no title bar" $E/happy/out/summary.txt'
 check "no temporary files left" '[ -z "$(ls -A $E/happy/out | grep "\.tmp$")" ]'
 
 echo "== a stale file is replaced, not trusted =="
@@ -197,6 +200,12 @@ echo "== a path that cannot be removed stops the run =="
 check "exit 2" '[ "$(cat $E/blocked/exit)" = 2 ]'
 check "explains the stale evidence" 'grep -q "cannot remove stale evidence" $E/blocked/run.log'
 check "QEMU never started" '! grep -q "QEMU started" $E/blocked/run.log'
+
+echo "== a shell frame that carries the window title fails the run =="
+check "exit 1" '[ "$(cat $E/titlebar/exit)" = 1 ]'
+check "FAIL names the title bar" 'grep -q "FAIL shell window has a KWin title bar" $E/titlebar/out/summary.txt'
+check "the panel still counts as rendered" 'grep -q "PASS Freebuff shell panel rendered" $E/titlebar/out/summary.txt'
+check "result is FAIL" 'grep -q "result: \*\*FAIL\*\*" $E/titlebar/out/summary.txt'
 
 echo "== result: $([ $bad -eq 0 ] && echo ALL-OK || echo SOME-FAILED) =="
 exit $bad
