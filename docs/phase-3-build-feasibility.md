@@ -127,7 +127,7 @@ Problems found by inspecting the configuration before any run:
 | live-build options | `auto/config` was **executed** against live-build 20250505: `lb config` exited 0 and wrote the expected values (`LB_BOOTLOADER_BIOS="grub-pc"`, `LB_BOOTLOADER_EFI="grub-efi"`, `LB_LINUX_PACKAGES="linux-image"`, `LB_APT_RECOMMENDS="false"`, `LB_CHROOT_FILESYSTEM="squashfs"`) |
 | Generated package lists | `lb config` writes `config/package-lists/live.list.chroot` and does **not** delete the committed `freebuff.list.chroot` |
 | Live session | `live-config` 11.0.5 creates user `user`/`live` (`LIVE_USERNAME="user"` in `init-config.sh`). Its SDDM hook is disabled, because it writes `/etc/sddm.conf` with an empty `Session=`, and `/etc/sddm.conf` outranks `/etc/sddm.conf.d`; the greeter is therefore configured to use the committed fragment, and the user picks the **Freebuff Desktop** session |
-| Session script | `freebuff-session` tested with stubbed `kwin_wayland`/`foot`: a stale socket is removed and the terminal starts against the new one; a compositor that exits immediately makes the script exit 1 without starting the terminal |
+| Session script | `freebuff-session` was exercised during development with a stub `kwin_wayland`/`foot`: a stale socket is removed, the terminal starts against the new one, and a compositor that exits immediately makes the script exit 1. The stub script is not committed and CI does not run it, so the start-up chain is verified only by the boot test of the image |
 | Workflow YAML | Parses: one job, seven steps |
 | Build scripts | `sh -n` clean on `auto/config`, `auto/build`, `freebuff-session` |
 
@@ -268,6 +268,10 @@ Ideas for the next milestones, not decisions. None of them is tested.
 9. ~~Diagnose the KWin title bar.~~ Done in run #29: KWin decorates Wayland
    clients, and honours the frameless request on Xwayland (Decision 55). The test
    now judges the frame by pixels, not by OCR.
+10. Raise the 5 s X11 wait in `freebuff-session` (a slow first start would fall
+    back to the decorated Wayland window) and commit the stub test of the start-up
+    chain as `scripts/test-session.sh` with a CI step, so the chain is checked
+    without QEMU. The image would then need one more build.
 
 ## Cost
 

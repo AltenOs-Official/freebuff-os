@@ -58,8 +58,8 @@ that removes it: runs #22 and #23 changed nothing, with the rule in the user
 config and a KWin script that forces `noBorder`. KWin does honour the frameless
 request for X11 windows, where Qt sends it as MOTIF hints.
 
-The session therefore starts the shell on Xwayland. That path needed three runs to
-work. Run #25 started no shell at all. Run #26 reached the X server and was
+The session therefore starts the shell on Xwayland. That path needed four failed
+runs to work. Run #25 started no shell at all. Run #26 reached the X server and was
 refused with "Authorization required, but no authorization protocol specified".
 Run #27 wrote a cookie, which the server rejected with "Invalid MIT-MAGIC-COOKIE-1
 key". Run #28 listed the sockets and showed the reason: the greeter keeps its own
@@ -71,7 +71,13 @@ The boot test now judges the frame by pixels, not by OCR: it measures the mean
 brightness of the top-left 200x20 px. A title bar is light grey (0.936769, measured
 on the real frame), the dark panel is not (0.126099 in this run). The threshold is
 0.5. Run #24 proved the check fails a frame that has a bar; run #29 proves it
-passes a frame that does not.
+passes a frame that does not. The check reads one patch: a decoration as dark as
+the panel would pass it, and the frame was also inspected by eye.
+
+When the shell does not start on Xwayland, the session shows its start-up
+diagnostic in the terminal, so a failed run says why; that path was the only way
+to diagnose runs #25 to #28. Run #29 started on Xwayland, so its terminal is a
+plain shell.
 
 ### The open BIOS failure from run #14
 
@@ -184,9 +190,10 @@ and `boot-test-uefi` with `summary.txt`, `frames.log`, `serial.log`, `qemu.log`,
   settings, lock screen, login screen and file manager do not exist.
 - The launcher and the About panel were not opened in QEMU: the boot test renders
   the closed panel only, so those two actions are untested.
-- The shell runs on Xwayland (Decision 55). The boot test proves that the window
-  has no decoration and that the shell and the terminal both render; it does not
-  measure which window is on top.
+- The shell runs on Xwayland (Decision 55). The boot test proves that the top
+  strip of the frame is dark and that the shell and the terminal both render; it
+  measures one 200x20 px patch, not the decoration state, and it does not measure
+  which window is on top.
 - The GRUB menu can fall between samples or be misread: the run then writes no
   `00-grub.png` and an INFO line, so the menu is not claimed.
 - One BIOS boot did not start the greeter (above), and the journal of that boot was
