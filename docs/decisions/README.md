@@ -3,7 +3,7 @@
 Canonical status of every official decision. Decisions 1–32 come from the project
 specification; 33–47 were made during Phase 2 (technical architecture); 48–53 were
 made during Phase 3 to build and verify the first bootable image; 54 records the
-v0.1 frontend.
+v0.1 frontend; 55 records the title-bar fix.
 A decision marked *conditional* is confirmed, with a stated dependency.
 
 | # | Subject | Status |
@@ -62,6 +62,7 @@ A decision marked *conditional* is confirmed, with a stated dependency.
 | 52 | Boot verification | **Confirmed — every build boots the ISO under BIOS and UEFI** with `scripts/qemu-boot-test.sh` (TCG, since hosted runners have no `/dev/kvm`). It gates on greeter, painted splash, login, a typed command, an unforced GRUB boot and zero FAIL lines, and uploads screenshots, OCR log and summary |
 | 53 | Boot-test evidence integrity | **Confirmed — a named frame comes from the capture it describes, and a missing one fails the run.** `00-grub.png` and `01-greeter.png` are the frames whose own OCR text matched, `07-splash.png` is the frame the brightness check chose, and the rest are the frames taken after each action. A failed screendump clears the OCR text and the frame id, a failed greeter, login or command copy is a FAIL line, the GRUB copy is retried and the run fails if none is kept, the login phase retires an attempt it could not see, named files from an earlier run are deleted before the run starts and a path that cannot be removed stops it, each copy must produce a non-empty regular file before it is moved into place, the GRUB PASS depends on the frame kept in this run, and the GRUB pattern accepts the theme footer as OCR reads it. `scripts/test-boot-evidence.sh` checks these rules without QEMU, and CI runs it before the build |
 | 54 | v0.1 desktop shell | **Confirmed — QML hosted by PyQt6, first slice**; panel, launcher and About only, no dashboard, widgets, settings or lock screen |
+| 55 | Shell window decoration | **Confirmed — the shell runs on Xwayland and has no title bar.** KWin 6 draws a server-side decoration for Wayland clients even when the client asks for a frameless window: a `noborder` rule in the user config and a KWin script that forces `noBorder` changed nothing (runs #18 to #23). KWin honours the frameless request for X11 windows, where Qt sends it as MOTIF hints. The session starts the shell with `QT_QPA_PLATFORM=xcb`, gives it a session Xauthority file, tries software rendering next and falls back to Wayland, so a failed X11 start cannot leave the image without a shell. The boot test judges the frame by pixels: a light top strip fails. Run #29 passed with mean brightness 0.126099 on the top strip, where a title bar measured 0.936769 |
 
 ## Conditions attached to confirmed decisions
 
@@ -89,10 +90,8 @@ do not change any decision.
   a welcome card, and a launcher with Terminal and About. The session starts KWin,
   waits for the shell ready file, then starts `foot` above it. The dashboard,
   widgets, notifications, settings, lock and login screens do not exist, and SDDM's
-  `maui` theme is still the placeholder login screen. The shell window keeps a KWin
-  title bar: rules in the user config and `/etc/xdg`, matched by app_id, interpreter
-  name and window title, did not remove it in runs #18 to #21, and the cause is not
-  diagnosed.
+  `maui` theme is still the placeholder login screen. The shell runs on Xwayland, so
+  KWin gives it no title bar (Decision 55); run #29 proves it with a pixel check.
 - **Decisions 32/41/46:** Flatpak, Calamares, btrfs and snapper are not in v0.1; they
   arrive with v0.5 (store, snapshots) and v1.0 (installer). Of the four install paths
   in Decision 32, only APT exists, because Debian ships it; the store, our own
