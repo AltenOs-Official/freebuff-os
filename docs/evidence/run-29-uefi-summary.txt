@@ -1,0 +1,30 @@
+Freebuff OS - QEMU boot test
+
+- firmware: uefi
+- iso: freebuff-os-v0.1-amd64.hybrid.iso
+- iso sha256: 4e38cc141078c4c0ae7eec2ba86e43d65b1f6ba8f2193f85123afc3369f4d5d8
+- started: 2026-12-10T04:07:11Z
+
+### Checks
+
+PASS SDDM greeter rendered (maui theme text recognised at 93s)
+PASS Freebuff shell panel rendered (Freebuff OS text recognised)
+PASS shell window has no title bar (top of the frame is the dark panel: mean brightness 0.126099)
+PASS logged in as user/live: uname -r printed a kernel version inside the graphical session
+PASS cat /etc/os-release printed Debian 13 (trixie)
+PASS XDG_SESSION_TYPE reports wayland
+PASS Plymouth painted a boot splash (frame-011.png, mean brightness 0.30305)
+INFO serial console captured 5 lines
+PASS GRUB menu appeared and the ISO booted without a keypress
+
+### Result
+
+- result: **PASS**
+- greeter seen: 1
+- logged in: 1
+- GRUB menu needed Enter: 0
+- boot splash painted: 1
+- typed command ran: 1
+- failures: 0
+- duration: 190s
+- frames captured: 34
