@@ -13,6 +13,10 @@ export QT_QPA_PLATFORM=wayland
 export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
 export XDG_CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
 
+ready="${XDG_RUNTIME_DIR}/freebuff-shell.ready"
+shell_log="${XDG_RUNTIME_DIR}/freebuff-shell.log"
+diag=/tmp/freebuff-diag
+
 # KWin reads the user rule file first. Install the shell's no-title-bar rule
 # there before KWin starts.
 mkdir -p "$XDG_CONFIG_HOME"
@@ -20,9 +24,9 @@ cp /usr/share/freebuff/kwinrulesrc "$XDG_CONFIG_HOME/kwinrulesrc" 2>/dev/null ||
 	echo "freebuff-session: cannot install the KWin rule file" >&2
 
 # A socket left by an earlier session would make the wait below succeed early.
-rm -f "${XDG_RUNTIME_DIR}/freebuff"
-# A ready file left by an earlier session would start the terminal too early.
-rm -f "${XDG_RUNTIME_DIR}/freebuff-shell.ready"
+rm -f "${XDG_RUNTIME_DIR}/freebuff" "$ready"
+: >"$shell_log"
+: >"$diag"
 
 # The compositor log holds the Xwayland start-up lines; keep it for diagnosis.
 kwin_wayland --xwayland --socket freebuff \
@@ -44,7 +48,11 @@ done
 # The shell must not have a title bar. KWin 6 draws a server-side decoration for
 # Wayland clients and kept it in runs #18 to #23, with a noborder rule and with a
 # KWin script that forces noBorder. KWin honours the frameless request for X11
-# windows, where Qt sends it as MOTIF hints, so the shell runs on Xwayland.
+# windows, where Qt sends it as MOTIF hints, so the shell is tried on Xwayland
+# first. Run #25 showed no shell at all: a sibling process needs the compositor's
+# Xauthority file, and the X11 path needs a GL context. Each attempt below waits
+# for the ready file the shell writes after its window is up, and the next
+# attempt starts only when that file does not appear.
 display=
 i=0
 while [ "$i" -lt 100 ] && [ -z "$display" ]; do
@@ -61,28 +69,89 @@ while [ "$i" -lt 100 ] && [ -z "$display" ]; do
 done
 
 if [ -n "$display" ]; then
-	DISPLAY="$display" QT_QPA_PLATFORM=xcb freebuff-shell &
+	# KWin starts Xwayland with an authority file that only its own children
+	# inherit. A shell started here has to be given the same file.
+	for auth in "$XDG_RUNTIME_DIR"/xauth_*; do
+		if [ -f "$auth" ]; then
+			XAUTHORITY="$auth"
+			export XAUTHORITY
+			break
+		fi
+	done
+	printf 'x11=%s xauth=%s\n' "$display" "${XAUTHORITY:-none}" >>"$diag"
 else
-	echo "freebuff-session: no Xwayland socket; the shell starts on Wayland" >&2
-	WAYLAND_DISPLAY=freebuff freebuff-shell &
+	printf 'x11=none\n' >>"$diag"
 fi
-shell_pid=$!
 
-# An X11 shell without the Qt xcb plugin exits at once. Do not leave the screen
-# empty: start the Wayland shell instead, which is decorated but usable.
+shell_pid=
+started=0
+
+# wait_ready <half seconds>: 0 when the shell wrote its ready file.
+wait_ready() {
+	local n=0
+	while [ "$n" -lt "$1" ]; do
+		if [ -f "$ready" ]; then
+			return 0
+		fi
+		if ! kill -0 "$shell_pid" 2>/dev/null; then
+			return 1
+		fi
+		sleep 0.5
+		n=$((n + 1))
+	done
+	return 1
+}
+
+note_attempt() {
+	printf '%s\n' "$1" >>"$diag"
+	head -n 3 "$shell_log" 2>/dev/null >>"$diag" || true
+	: >"$shell_log"
+}
+
 if [ -n "$display" ]; then
-	sleep 2
-	if ! kill -0 "$shell_pid" 2>/dev/null; then
-		echo "freebuff-session: the X11 shell exited; starting it on Wayland" >&2
-		WAYLAND_DISPLAY=freebuff freebuff-shell &
-		shell_pid=$!
+	rm -f "$ready"
+	DISPLAY="$display" QT_QPA_PLATFORM=xcb freebuff-shell \
+		>>"$shell_log" 2>&1 &
+	shell_pid=$!
+	if wait_ready 50; then
+		started=1
+		printf 'shell=x11\n' >>"$diag"
+	else
+		note_attempt 'shell=x11 failed'
+		kill "$shell_pid" 2>/dev/null || true
+	fi
+fi
+
+if [ "$started" -eq 0 ] && [ -n "$display" ]; then
+	rm -f "$ready"
+	DISPLAY="$display" QT_QPA_PLATFORM=xcb QT_QUICK_BACKEND=software \
+		LIBGL_ALWAYS_SOFTWARE=1 freebuff-shell >>"$shell_log" 2>&1 &
+	shell_pid=$!
+	if wait_ready 50; then
+		started=1
+		printf 'shell=x11-software\n' >>"$diag"
+	else
+		note_attempt 'shell=x11-software failed'
+		kill "$shell_pid" 2>/dev/null || true
+	fi
+fi
+
+if [ "$started" -eq 0 ]; then
+	rm -f "$ready"
+	WAYLAND_DISPLAY=freebuff freebuff-shell >>"$shell_log" 2>&1 &
+	shell_pid=$!
+	if wait_ready 50; then
+		started=1
+		printf 'shell=wayland\n' >>"$diag"
+	else
+		note_attempt 'shell=wayland failed'
 	fi
 fi
 
 # Wait for the shell window before the terminal. Without this wait the terminal
 # can map first and the shell window can cover it.
 i=0
-while [ ! -f "${XDG_RUNTIME_DIR}/freebuff-shell.ready" ]; do
+while [ ! -f "$ready" ]; do
 	i=$((i + 1))
 	if [ "$i" -ge 100 ]; then
 		echo "freebuff-session: shell did not report ready; starting the terminal anyway" >&2
@@ -95,5 +164,7 @@ while [ ! -f "${XDG_RUNTIME_DIR}/freebuff-shell.ready" ]; do
 	}
 done
 
-WAYLAND_DISPLAY=freebuff foot &
+# The diagnostic is temporary: it shows which shell start-up path worked, and
+# why the others did not, on the terminal's first screen.
+WAYLAND_DISPLAY=freebuff foot sh -c 'cat /tmp/freebuff-diag 2>/dev/null; exec sh -i' &
 wait "$kwin_pid"
